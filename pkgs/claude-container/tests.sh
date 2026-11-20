@@ -38,6 +38,7 @@ test_github_seed_fresh() {
         mv "$tmp" "$claude_json"
     fi
 
+    # shellcheck disable=SC2016 # deliberately literal: this is the unexpanded placeholder we expect on disk
     if [ "$(jq -r '.mcpServers.github.command' "$claude_json")" = "github-mcp-server" ] &&
         [ "$(jq -r '.mcpServers.github.env.GITHUB_PERSONAL_ACCESS_TOKEN' "$claude_json")" = '${GITHUB_PERSONAL_ACCESS_TOKEN}' ]; then
         pass "github seed: fresh file gets the entry, token left as a literal placeholder"
@@ -190,7 +191,7 @@ test_resume_flag_logic() {
     assert_cmd "resume: --fresh skips it" "claude" 1 0
     assert_cmd "resume: backs off for an explicit -c" "claude -c" 0 0 -c
     assert_cmd "resume: backs off for an explicit --resume" "claude --resume abc123" 0 0 --resume abc123
-    assert_cmd "resume: still injects alongside other claude args" "claude --continue -p do the thing" 0 0 -p do the thing
+    assert_cmd "resume: still injects alongside other claude args" "claude --continue -p please help me" 0 0 -p please help me
     assert_cmd "resume: --shell is unaffected" "bash" 0 1
 }
 
@@ -198,8 +199,10 @@ test_resume_flag_logic() {
 # would find ...") ----------------------------------------------------------
 
 do_wipe() {
-    local home="$1" workdir="$2" claude_json="$home/.claude.json"
-    local session_dir="$home/.claude/projects/$(printf '%s' "$workdir" | tr / -)"
+    local home="$1" workdir="$2"
+    local claude_json="$home/.claude.json"
+    local session_dir
+    session_dir="$home/.claude/projects/$(printf '%s' "$workdir" | tr / -)"
     if [ -d "$session_dir" ]; then
         rm -rf "$session_dir"
     fi
