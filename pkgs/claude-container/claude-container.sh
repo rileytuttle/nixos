@@ -76,6 +76,11 @@ Session
   --ssh-agent          forward \$SSH_AUTH_SOCK in (for git push)
   --env NAME[=VALUE]   pass an environment variable through (repeatable)
 
+Secrets
+  A github MCP server is always configured (user scope, every repo). It only
+  authenticates once GITHUB_PERSONAL_ACCESS_TOKEN reaches the container --
+  export it yourself before launching.
+
 Container
   --ephemeral          no /nix volume; Claude's installs die with the container
   --runtime NAME       podman or docker (default: whichever is on PATH;
@@ -271,6 +276,29 @@ if [ ! -e "$home/.claude/.credentials.json" ] &&
     note "no credentials in $home -- run /login inside the container"
 fi
 
+# The github MCP server, seeded at user scope so it is there in whatever
+# repo you mount -- not just ones that ship their own .mcp.json.
+# ${GITHUB_PERSONAL_ACCESS_TOKEN} expands from the container's environment
+# when claude spawns the server, so the token itself never lands in
+# $home/.claude.json. Seeded once; edit that file (or run
+# `claude mcp remove -s user github` inside the container) to change it.
+claude_json="$home/.claude.json"
+[ -s "$claude_json" ] || echo '{}' >"$claude_json"
+if ! jq -e '.mcpServers.github' "$claude_json" >/dev/null 2>&1; then
+    tmp="$(mktemp)"
+    jq '.mcpServers.github = {
+            type: "stdio",
+            command: "github-mcp-server",
+            args: ["stdio"],
+            env: {GITHUB_PERSONAL_ACCESS_TOKEN: "${GITHUB_PERSONAL_ACCESS_TOKEN}"}
+        }' "$claude_json" >"$tmp"
+    mv "$tmp" "$claude_json"
+    note "seeded github MCP server into $claude_json"
+fi
+if [ -z "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]; then
+    note "GITHUB_PERSONAL_ACCESS_TOKEN is not set -- the github MCP server will fail to authenticate until it is"
+fi
+
 # Your git identity, read-only, so Claude commits as you but cannot rewrite
 # who you are. Both locations are checked because home-manager writes
 # programs.git to ~/.config/git/config, not ~/.gitconfig -- see the note on
@@ -312,6 +340,7 @@ for name in \
     ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL \
     ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL \
     ANTHROPIC_DEFAULT_HAIKU_MODEL \
+    GITHUB_PERSONAL_ACCESS_TOKEN \
     CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX \
     HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
     if [ -n "${!name:-}" ]; then

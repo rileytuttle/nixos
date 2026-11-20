@@ -207,6 +207,10 @@ let
     openssh # git over ssh, with --ssh-agent
     ripgrep
     jq
+
+    # The github MCP server, seeded into every container's user-scope
+    # config by claude-container.sh -- see the note there.
+    github-mcp-server
   ];
 
   # Tag and volume name are derived from what actually went into the image, so
@@ -299,6 +303,7 @@ let
       coreutils # realpath, id, mkdir, install
       gnugrep
       ncurses # tput, for the warnings
+      jq # seeding the github MCP server into $home/.claude.json
     ];
     text = ''
       # Generated preamble -- pkgs/claude-container/default.nix injects these.
