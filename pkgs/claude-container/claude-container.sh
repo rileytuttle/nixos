@@ -75,6 +75,9 @@ Session
   continue, and it just starts fresh on its own.
 
   --fresh              skip the automatic --continue; start a new conversation
+  --wipe               delete this repo's conversation history and project
+                       settings (trust dialog, permissions, MCP approvals)
+                       from \$home before starting; implies a fresh start
   --skip-permissions   pass --dangerously-skip-permissions to claude; the
                        container is the sandbox, so this is the point of it
   --shell              drop into bash instead of starting claude
@@ -110,7 +113,7 @@ need_arg() {
 }
 
 ro=0 shell=0 seed_auth=1 ssh_agent=0 ephemeral=0 reload=0 prune=0 verbose=0
-skip_perms=0 gpu=0 fresh=0
+skip_perms=0 gpu=0 fresh=0 wipe=0
 runtime="" home="$default_home" devshell="claude"
 dirs=() extra_rw=() extra_ro=() user_envs=() runtime_args=() claude_args=()
 
@@ -130,6 +133,7 @@ while [ "$#" -gt 0 ]; do
     --no-gpu) gpu=0; shift ;;
     --skip-permissions | --yolo) skip_perms=1; shift ;;
     --fresh) fresh=1; shift ;;
+    --wipe) wipe=1; shift ;;
     --shell) shell=1; shift ;;
     --no-auth) seed_auth=0; shift ;;
     --ssh-agent) ssh_agent=1; shift ;;
@@ -291,6 +295,27 @@ mkdir -p "$home"
 home="$(realpath -e -- "$home")"
 mounts+=(--volume "$home:$container_home")
 
+# --wipe: everything --continue/--resume would find for *this* workdir, plus
+# its per-project settings (trust dialog, permissions, project-scoped MCP
+# approvals) -- not the credentials or the github MCP seed, which are not
+# per-project. Claude escapes a project's absolute path to a directory name
+# by turning every "/" into "-"; .claude.json keys the same project by the
+# real path instead.
+claude_json="$home/.claude.json"
+if [ "$wipe" = 1 ]; then
+    session_dir="$home/.claude/projects/$(printf '%s' "$workdir" | tr / -)"
+    if [ -d "$session_dir" ]; then
+        rm -rf "$session_dir"
+        note "wiped conversation history for $workdir"
+    fi
+    if [ -f "$claude_json" ] && jq -e --arg p "$workdir" '.projects[$p]' "$claude_json" >/dev/null 2>&1; then
+        tmp="$(mktemp)"
+        jq --arg p "$workdir" 'del(.projects[$p])' "$claude_json" >"$tmp"
+        mv "$tmp" "$claude_json"
+        note "cleared project settings for $workdir"
+    fi
+fi
+
 # Seeded, not shared: Claude in here logs in as you without being able to
 # touch the host's ~/.claude. Delete the copy to force a fresh /login.
 if [ "$seed_auth" = 1 ] &&
@@ -311,7 +336,6 @@ fi
 # when claude spawns the server, so the token itself never lands in
 # $home/.claude.json. Seeded once; edit that file (or run
 # `claude mcp remove -s user github` inside the container) to change it.
-claude_json="$home/.claude.json"
 [ -s "$claude_json" ] || echo '{}' >"$claude_json"
 if ! jq -e '.mcpServers.github' "$claude_json" >/dev/null 2>&1; then
     tmp="$(mktemp)"
