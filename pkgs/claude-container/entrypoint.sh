@@ -17,6 +17,10 @@
 #          and anything written into the bind-mounted workspace would come
 #          back owned by root. Run as N:M instead -- which means /nix has to
 #          belong to N:M too, hence the one-time chown below.
+#
+# shellcheck disable=SC2154 # cc_path above is the injected preamble, not a
+# typo -- see the note on claude-container.sh for why a standalone shellcheck
+# run (as .githooks does) can't see it.
 set -euo pipefail
 
 export PATH="$cc_path"

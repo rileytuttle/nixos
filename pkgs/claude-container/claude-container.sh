@@ -12,6 +12,12 @@
 #
 # Usage text is in usage(). The runtime (podman or docker) comes from the
 # caller's PATH on purpose -- see the PATH note in default.nix.
+#
+# shellcheck disable=SC2154 # image_streamer/image_name/image_ref/nix_volume/
+# container_home/default_home above are the injected preamble, not typos --
+# writeShellApplication assembles and shellchecks the real, combined script;
+# running shellcheck on this file alone (as .githooks/pre-commit does, for
+# speed) can't see that preamble and flags all six as unassigned.
 set -euo pipefail
 
 prog="claude-container"
