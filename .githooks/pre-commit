@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Fast, local CI for this repo -- scoped to what's actually staged, so it
+# stays quick enough to run on every commit. .githooks/pre-push is the
+# heavier, whole-tree gate. Neither runs unless you opt in once per clone:
+#
+#   git config core.hooksPath .githooks
+#
+# (not done for you -- this script can't set your git config itself).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+status=0
+
+staged() {
+    git diff --cached --name-only --diff-filter=ACMR -- "$@"
+}
+
+mapfile -t nix_files < <(staged '*.nix')
+mapfile -t sh_files < <(staged '*.sh')
+
+if [ "${#nix_files[@]}" -gt 0 ]; then
+    echo "pre-commit: nix fmt --ci on ${#nix_files[@]} staged .nix file(s)"
+    if ! nix fmt "${nix_files[@]}" -- --ci; then
+        echo "pre-commit: unformatted -- run 'nix fmt' on the files above and re-stage" >&2
+        status=1
+    fi
+fi
+
+if [ "${#sh_files[@]}" -gt 0 ]; then
+    echo "pre-commit: shellcheck on ${#sh_files[@]} staged .sh file(s)"
+    if ! nix develop .#lint -c shellcheck "${sh_files[@]}"; then
+        status=1
+    fi
+fi
+
+if [ -f pkgs/claude-container/tests.sh ]; then
+    echo "pre-commit: pkgs/claude-container/tests.sh"
+    if ! bash pkgs/claude-container/tests.sh; then
+        status=1
+    fi
+fi
+
+exit "$status"

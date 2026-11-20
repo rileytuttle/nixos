@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# The heavier gate before code leaves this machine: formatting and
+# shellcheck on what this push actually changes, plus `nix flake check`
+# (builds every host's toplevel and checks.claude-container-tests). Slow on
+# purpose -- pre-commit stays fast by only looking at what's staged.
+#
+# Opt in once per clone: git config core.hooksPath .githooks
+#
+# Scoped to what this push is actually bringing along, not the whole tree:
+# `nix fmt --ci` formats IN PLACE and only *reports* nonzero if anything
+# changed -- --ci/--fail-on-change is not a dry-run. Run it unscoped and it
+# will rewrite every unformatted file in the repo, including ones with
+# unrelated uncommitted edits sitting in your working tree.
+#
+# Doesn't bother reading the ref-update list git pipes to stdin (githooks(5))
+# -- for a single-remote, single-branch personal repo, the tracking branch
+# already answers "what's new" without it, and a hook is free to ignore
+# stdin entirely.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+status=0
+
+upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+if [ -n "$upstream" ]; then
+    range="$upstream..HEAD"
+elif git rev-parse --verify -q origin/HEAD >/dev/null; then
+    range="origin/HEAD..HEAD"
+else
+    range="" # nothing to diff against -- just check the tip commit
+fi
+
+if [ -n "$range" ]; then
+    mapfile -t changed_files < <(git diff --name-only --diff-filter=ACMR "$range")
+else
+    mapfile -t changed_files < <(git show --name-only --diff-filter=ACMR --format= HEAD)
+fi
+mapfile -t nix_files < <(printf '%s\n' "${changed_files[@]}" | grep '\.nix$' || true)
+mapfile -t sh_files < <(printf '%s\n' "${changed_files[@]}" | grep '\.sh$' || true)
+
+if [ "${#nix_files[@]}" -gt 0 ]; then
+    echo "pre-push: nix fmt --ci on ${#nix_files[@]} file(s) touched by this push"
+    if ! nix fmt "${nix_files[@]}" -- --ci; then
+        echo "pre-push: unformatted -- run 'nix fmt' on the files above, commit, and push again" >&2
+        status=1
+    fi
+fi
+if [ "${#sh_files[@]}" -gt 0 ]; then
+    echo "pre-push: shellcheck on ${#sh_files[@]} file(s) touched by this push"
+    if ! nix develop .#lint -c shellcheck "${sh_files[@]}"; then
+        status=1
+    fi
+fi
+
+echo "pre-push: nix flake check"
+if ! nix flake check; then
+    status=1
+fi
+
+if [ "$status" -ne 0 ]; then
+    echo "pre-push: failed -- git push --no-verify to push anyway" >&2
+fi
+exit "$status"
