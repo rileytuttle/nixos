@@ -301,10 +301,18 @@
         };
       };
 
-      # Dynamic attribute paths like devShells.${system} can't be defined
-      # twice (same reason apps.${system} above is one attrset), so both
-      # devShells live here together.
+      # Nix only lets a dynamic attribute path like devShells.${system} be
+      # defined once -- see the apps.${system} note above -- so every
+      # devShell lives in this one attrset.
       devShells.${system} = {
+        # `nix develop .#lint -c shellcheck ...` -- pinned to this flake's
+        # own nixpkgs, same reasoning as gpu below: a floating `nix shell
+        # nixpkgs#shellcheck` can drift from what's actually pinned here.
+        # Used by .githooks/pre-commit and .githooks/pre-push.
+        lint = pkgs.mkShell {
+          packages = [ pkgs.shellcheck ];
+        };
+
         # `nix develop .#gpu` -- the once-in-a-while GPU toolbox. Deliberately
         # not in any host's systemPackages: these get reached for when
         # something looks wrong, not daily.
@@ -411,6 +419,25 @@
         fw12 = self.nixosConfigurations.fw12.config.system.build.toplevel;
         elitedesk = self.nixosConfigurations.elitedesk.config.system.build.toplevel;
         fw12-rack-headless = self.nixosConfigurations.fw12-rack-headless.config.system.build.toplevel;
+        rt-dellpromax-24 = self.homeConfigurations.rt-dellpromax-24.activationPackage;
+
+        # The bash/jq logic in pkgs/claude-container -- see tests.sh for why
+        # it is hand-duplicated there rather than sourcing claude-container.sh
+        # itself. `nix build .#claude-container` already shellchecks the
+        # scripts (writeShellApplication's own check phase); this is the
+        # behavioral half nix build cannot see.
+        claude-container-tests =
+          pkgs.runCommand "claude-container-tests"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.jq
+              ];
+            }
+            ''
+              bash ${./pkgs/claude-container/tests.sh}
+              touch $out
+            '';
       };
 
       # `nix fmt` on this repo. nixfmt-tree is a treefmt wrapper around
