@@ -69,6 +69,12 @@ Environment
   --no-gpu             do not (default)
 
 Session
+  By default claude is started with --continue, so the same repo resumes
+  its last conversation (claude keys that off the absolute path, which is
+  the same inside the container as out). First run in a repo, or nothing to
+  continue, and it just starts fresh on its own.
+
+  --fresh              skip the automatic --continue; start a new conversation
   --skip-permissions   pass --dangerously-skip-permissions to claude; the
                        container is the sandbox, so this is the point of it
   --shell              drop into bash instead of starting claude
@@ -104,7 +110,7 @@ need_arg() {
 }
 
 ro=0 shell=0 seed_auth=1 ssh_agent=0 ephemeral=0 reload=0 prune=0 verbose=0
-skip_perms=0 gpu=0
+skip_perms=0 gpu=0 fresh=0
 runtime="" home="$default_home" devshell="claude"
 dirs=() extra_rw=() extra_ro=() user_envs=() runtime_args=() claude_args=()
 
@@ -123,6 +129,7 @@ while [ "$#" -gt 0 ]; do
     --gpu) gpu=1; shift ;;
     --no-gpu) gpu=0; shift ;;
     --skip-permissions | --yolo) skip_perms=1; shift ;;
+    --fresh) fresh=1; shift ;;
     --shell) shell=1; shift ;;
     --no-auth) seed_auth=0; shift ;;
     --ssh-agent) ssh_agent=1; shift ;;
@@ -448,6 +455,18 @@ else
     cmd=(claude)
     if [ "$skip_perms" = 1 ]; then
         cmd+=(--dangerously-skip-permissions)
+    fi
+    # Resume this repo's last conversation by default (see --fresh above).
+    # Skipped if claude_args already has its own -c/--continue/-r/--resume --
+    # trust the explicit choice over the default.
+    has_resume_flag=0
+    for a in "${claude_args[@]}"; do
+        case "$a" in
+        -c | --continue | -r | --resume | --resume=*) has_resume_flag=1; break ;;
+        esac
+    done
+    if [ "$fresh" = 0 ] && [ "$has_resume_flag" = 0 ]; then
+        cmd+=(--continue)
     fi
     cmd+=("${claude_args[@]}")
 fi
