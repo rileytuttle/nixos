@@ -79,7 +79,11 @@ Session
 Secrets
   A github MCP server is always configured (user scope, every repo). It only
   authenticates once GITHUB_PERSONAL_ACCESS_TOKEN reaches the container --
-  export it yourself before launching.
+  export it yourself, or drop a .env-style file at:
+    \$XDG_CONFIG_HOME/claude-container/secrets\$WORKDIR/env
+  (WORKDIR = the absolute path of the DIR you're mounting). It is sourced
+  automatically when present, outside any repo tree so nothing you clone
+  can ship or gitignore one for you.
 
 Container
   --ephemeral          no /nix volume; Claude's installs die with the container
@@ -247,6 +251,24 @@ done
 
 if [ "$workdir" = "${HOME%/}" ]; then
     warn "mounting your entire home directory $workspace_mode"
+fi
+
+# ---- per-repo secrets ----------------------------------------------------
+#
+# Mirrors $workdir under a host-side secrets root, outside any repo tree, so
+# a cloned repo can never ship or gitignore its own copy -- only you can put
+# a file at this path. `source`s like a .env file: GITHUB_PERSONAL_ACCESS_TOKEN=...
+# lines just work. Nothing here is allowlisted by name -- a var only
+# actually reaches the container if it is also in the --env passthrough list
+# below, so this file cannot smuggle in anything that list does not already
+# expect.
+secrets_file="${XDG_CONFIG_HOME:-$HOME/.config}/claude-container/secrets$workdir/env"
+if [ -f "$secrets_file" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$secrets_file"
+    set +a
+    note "sourced secrets from $secrets_file"
 fi
 
 # A container name that says what it was about at a glance: the basename of
