@@ -96,6 +96,19 @@
     acSuspendBehavior = 0;
   };
 
+  # Pin DMS to dark, always. The light/dark switch is actually read from
+  # DankMaterialShell's live session.json (SessionData.isLightMode), not
+  # from the `settings.theme` key above -- that key has no corresponding
+  # entry in DMS's settings schema and is a no-op. Managing `session` here
+  # makes home-manager own session.json as a store symlink, so DMS can no
+  # longer persist runtime session state (DND, per-monitor wallpaper, etc)
+  # across restarts -- it handles that read-only case gracefully
+  # (onSaveFailed), which is why this is safe to do.
+  home-manager.users.rileytuttle.programs.dank-material-shell.session = {
+    isLightMode = false;
+    themeModeAutoEnabled = false;
+  };
+
   # Local docker registry on the network (no TLS), so pulls/pushes to it
   # aren't rejected for lacking HTTPS.
   virtualisation.docker.daemon.settings."insecure-registries" = [
