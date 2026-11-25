@@ -34,6 +34,10 @@
 let
   inherit (pkgs) lib;
 
+  # The double-bracketed shell below needs this as a literal, and the
+  # devShell attribute path it probes is system-qualified.
+  system = pkgs.stdenv.hostPlatform.system;
+
   # Where the container's HOME lives *inside* the container. Not /root: the
   # entrypoint may run as a non-root uid under a rootful daemon, and a HOME
   # that moves depending on the runtime would move ~/.claude with it.
@@ -114,6 +118,48 @@ let
     group: files
   '';
 
+  # ---- the per-repo devShell ----------------------------------------------
+  #
+  # Run by the entrypoint, as the session user, with the workspace as cwd.
+  # When CC_DEVSHELL names an attribute and the workspace's flake exposes
+  # `devShells.<system>.<attr>`, claude starts inside that shell. That is the
+  # per-repo layer on top of this image: a project declares the tools it needs
+  # in its own flake instead of Claude `nix profile install`ing them by hand,
+  # and -- because the /nix volume is keyed to the image hash and rotates on
+  # every claude-code bump -- they re-realise themselves from the cache
+  # afterwards rather than quietly going missing.
+  #
+  # A flake with no such attribute is not an error: the repo simply has not
+  # opted in, and claude starts the way it always did. The cost of finding
+  # that out is one `nix eval`, which does have to fetch the flake's inputs
+  # the first time; `--no-devshell` skips it.
+  #
+  # writeShellScriptBin, not writeShellApplication: the latter prepends its
+  # runtimeInputs to PATH, which is the one thing this must not do (see the
+  # PATH note in entrypoint.sh). nix is called by absolute path instead.
+  devshellEnter = pkgs.writeShellScriptBin "claude-container-devshell" ''
+    set -eu
+
+    attr="''${CC_DEVSHELL:-}"
+    nix=${pkgs.nix}/bin/nix
+
+    # `path:` rather than a bare directory, because the workspace is usually a
+    # git repo: there a bare path resolves as git+file:, where an *untracked*
+    # flake.nix is invisible to nix ("not tracked by Git") and a dirty tree
+    # only warns. path: reads the working tree as it stands.
+    ref="path:$PWD"
+
+    if [ -n "$attr" ] && [ -f "$PWD/flake.nix" ]; then
+        if "$nix" eval --quiet "$ref#devShells.${system}.$attr.name" >/dev/null 2>&1; then
+            exec "$nix" develop --quiet "$ref#$attr" --command "$@"
+        fi
+        printf 'claude-container: no devShells.%s.%s in %s -- starting without it\n' \
+            ${lib.escapeShellArg system} "$attr" "$PWD" >&2
+    fi
+
+    exec "$@"
+  '';
+
   # ---- the entrypoint -----------------------------------------------------
   entrypoint = pkgs.writeShellApplication {
     name = "claude-container-entrypoint";
@@ -127,6 +173,7 @@ let
     # be inherited by claude and shadow ~/.nix-profile.
     text = ''
       cc_path=${lib.escapeShellArg containerPath}
+      cc_devshell_enter=${lib.escapeShellArg "${devshellEnter}/bin/claude-container-devshell"}
     ''
     + builtins.readFile ./entrypoint.sh;
   };

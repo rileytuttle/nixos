@@ -46,12 +46,27 @@ Claude installs for itself stays installed:
 
     nix profile install nixpkgs#gcc nixpkgs#python3
 
+A repo can also declare its own environment, which is the better way round --
+it survives the /nix volume being rotated by an image bump. Expose a devShell
+named \`claude\` in the workspace's flake.nix and it is entered automatically:
+
+    devShells.x86_64-linux.claude = pkgs.mkShell { packages = [ ... ]; };
+
 Mounts
   --ro, --read-only    mount the positional DIRs read-only (default: writable)
   --mount DIR          additional read-write mount (repeatable)
   --mount-ro DIR       additional read-only mount (repeatable)
   --home DIR           the container's HOME, on the host
                        (default: \$XDG_DATA_HOME/claude-container/home)
+
+Environment
+  --devshell[=ATTR]    enter the workspace flake's devShells.<system>.ATTR
+                       (default: claude; ignored if the flake has no such
+                       attribute, or no flake.nix at all)
+  --no-devshell        do not look for one
+  --gpu                pass /dev/dri in, with the group that owns the device
+                       nodes, so GL renders on the GPU instead of llvmpipe
+  --no-gpu             do not (default)
 
 Session
   --skip-permissions   pass --dangerously-skip-permissions to claude; the
@@ -80,8 +95,8 @@ need_arg() {
 }
 
 ro=0 shell=0 seed_auth=1 ssh_agent=0 ephemeral=0 reload=0 prune=0 verbose=0
-skip_perms=0
-runtime="" home="$default_home"
+skip_perms=0 gpu=0
+runtime="" home="$default_home" devshell="claude"
 dirs=() extra_rw=() extra_ro=() user_envs=() runtime_args=() claude_args=()
 
 while [ "$#" -gt 0 ]; do
@@ -93,6 +108,11 @@ while [ "$#" -gt 0 ]; do
     --mount-ro=*) extra_ro+=("${1#--mount-ro=}"); shift ;;
     --home) need_arg "$1" "$#"; home="$2"; shift 2 ;;
     --home=*) home="${1#--home=}"; shift ;;
+    --devshell) devshell="claude"; shift ;;
+    --devshell=*) devshell="${1#--devshell=}"; shift ;;
+    --no-devshell) devshell=""; shift ;;
+    --gpu) gpu=1; shift ;;
+    --no-gpu) gpu=0; shift ;;
     --skip-permissions | --yolo) skip_perms=1; shift ;;
     --shell) shell=1; shift ;;
     --no-auth) seed_auth=0; shift ;;
@@ -276,6 +296,11 @@ fi
 
 # ---- environment --------------------------------------------------------
 env_args=(--env "CC_UID=$cc_uid" --env "CC_GID=$cc_gid")
+# Read by the entrypoint, which prepends the devShell wrapper to the command.
+# Empty means off, and the wrapper is never invoked at all.
+if [ -n "$devshell" ]; then
+    env_args+=(--env "CC_DEVSHELL=$devshell")
+fi
 if [ "$ssh_agent" = 1 ]; then
     env_args+=(--env "SSH_AUTH_SOCK=/run/ssh-agent.sock")
 fi
@@ -296,6 +321,63 @@ done
 for e in "${user_envs[@]}"; do
     env_args+=(--env "$e")
 done
+
+# ---- the GPU ------------------------------------------------------------
+#
+# Only ever a speedup. Without the device, mesa falls back to llvmpipe and
+# openscad's EGL offscreen path renders happily on the CPU -- so a host with
+# no /dev/dri is a warning, not an error.
+gpu_args=()
+if [ "$gpu" = 1 ]; then
+    if [ -d /dev/dri ]; then
+        gpu_args+=(--device /dev/dri:/dev/dri)
+
+        # The groups that own the device nodes: renderD* is root:render and
+        # card* is root:video, and opening either needs the group. Parsed out
+        # of /etc/group in bash rather than with getent, which would mean
+        # putting glibc's bin on runtimeInputs for one file lookup --
+        # entrypoint.sh reads the same file the same way.
+        gpu_gids=()
+        for want in render video; do
+            while IFS=: read -r name _ gid _; do
+                if [ "$name" = "$want" ]; then
+                    gpu_gids+=("$gid")
+                    break
+                fi
+            done </etc/group
+        done
+
+        if [ "$rootless" = 1 ]; then
+            # Container uid 0 is already you, so the host's own permissions on
+            # the device decide this. podman can carry your supplementary
+            # groups in, which is what makes membership in `render` count;
+            # rootless docker has no equivalent.
+            case "$(basename "$runtime")" in
+            *podman*) gpu_args+=(--group-add keep-groups) ;;
+            *) note "rootless $runtime cannot pass your groups in; /dev/dri must be accessible to you directly" ;;
+            esac
+        else
+            # Rootful: the daemon is root and can grant any gid, so this does
+            # not depend on *you* being in the group. But --group-add alone is
+            # not enough -- setpriv in the entrypoint clears supplementary
+            # groups on the way down to your uid unless CC_GROUPS tells it
+            # which to keep.
+            for gid in "${gpu_gids[@]}"; do
+                gpu_args+=(--group-add "$gid")
+            done
+            if [ "${#gpu_gids[@]}" -gt 0 ]; then
+                env_args+=(--env "CC_GROUPS=$(
+                    IFS=,
+                    printf '%s' "${gpu_gids[*]}"
+                )")
+            else
+                warn "no render or video group in /etc/group; the container may not be able to open /dev/dri"
+            fi
+        fi
+    else
+        warn "--gpu given but there is no /dev/dri on this host -- GL will fall back to llvmpipe"
+    fi
+fi
 
 # ---- load the image on first use ----------------------------------------
 if [ "$reload" = 1 ] || ! "$runtime" image inspect "$image_ref" >/dev/null 2>&1; then
@@ -327,6 +409,7 @@ run=(
     "${tty_args[@]}"
     "${mounts[@]}"
     "${env_args[@]}"
+    "${gpu_args[@]}"
     "${runtime_args[@]}"
     "$image_ref"
     "${cmd[@]}"

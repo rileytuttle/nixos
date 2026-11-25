@@ -115,6 +115,14 @@
       "claude-c"
       "claude"
     ];
+
+    # This laptop's iGPU (xe, configured above) for GL in the container, which
+    # in practice means openscad's offscreen PNG renders in
+    # ~/assorted_3d_model_projects. Rootful docker here, so the daemon grants
+    # the device's group and `render` membership for rileytuttle is not needed
+    # -- see the option's description. Software rendering already works, so
+    # this is only ever a speedup; turn it off and nothing breaks.
+    gpu = true;
   };
 
   # Escape hatch out of the container above: runs the real Claude Code

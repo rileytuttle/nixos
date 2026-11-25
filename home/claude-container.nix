@@ -36,6 +36,8 @@ let
       "--home"
       cfg.stateDir
     ]
+    ++ (if cfg.devShell == null then [ "--no-devshell" ] else [ "--devshell=${cfg.devShell}" ])
+    ++ lib.optionals cfg.gpu [ "--gpu" ]
     ++ lib.optionals cfg.skipPermissions [ "--skip-permissions" ]
     ++ lib.optionals cfg.forwardSshAgent [ "--ssh-agent" ]
     ++ lib.concatMap (d: [
@@ -106,6 +108,48 @@ in
         container's ~/.claude lives -- credentials, sessions, and the profile
         symlinks for anything Claude installed with nix. Null uses
         claude-container's own default under $XDG_DATA_HOME.
+      '';
+    };
+
+    devShell = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "claude";
+      description = ''
+        Name of the devShell a workspace's flake can expose to declare the
+        tools Claude should have in that repo:
+
+          devShells.x86_64-linux.claude = pkgs.mkShell { packages = [ ... ]; };
+
+        A repo with no flake.nix, or no such attribute, is unaffected -- it
+        starts the way it always did. Prefer this to letting Claude
+        `nix profile install` what it needs: the container's /nix volume is
+        keyed to the image hash, so a claude-code bump rotates it and takes
+        hand-installed tools with it, while a devShell re-realises itself from
+        the binary cache on the next start.
+
+        Null disables the lookup entirely, which also skips the one `nix eval`
+        it costs in a flake repo that has not opted in.
+      '';
+    };
+
+    gpu = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Pass /dev/dri into the container, with the group that owns the device
+        nodes, so GL renders on the GPU instead of llvmpipe.
+
+        Off by default because it is a real widening of what the container can
+        touch, and because nothing *needs* it: mesa falls back to llvmpipe and
+        openscad's EGL offscreen path renders on the CPU regardless. Turn it
+        on where rendering speed is worth that, and expect no difference
+        anywhere else.
+
+        Under a rootful daemon the daemon grants the gid, so this works
+        without you being in `render` yourself. Under rootless podman the
+        container runs as you, so there it needs
+        `users.users.<name>.extraGroups = [ "render" ]` (and "video") to have
+        any effect.
       '';
     };
 

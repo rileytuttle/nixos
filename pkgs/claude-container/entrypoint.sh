@@ -21,6 +21,15 @@ set -euo pipefail
 
 export PATH="$cc_path"
 
+# The per-repo devShell, if the wrapper asked for one. Prepended to the
+# command rather than entered here, so that it runs *after* the drop to the
+# session user below -- nix writing to a store owned by that uid must not run
+# as root, or it leaves root-owned paths behind. `cc_devshell_enter` is
+# injected by default.nix, like `cc_path` above.
+if [ -n "${CC_DEVSHELL:-}" ]; then
+    set -- "$cc_devshell_enter" "$@"
+fi
+
 uid="${CC_UID:-0}"
 gid="${CC_GID:-0}"
 home="${HOME:-/home/claude}"
@@ -44,6 +53,14 @@ if [ "$(id -u)" = 0 ] && [ "$uid" != 0 ]; then
         chown -R "$uid:$gid" /nix
         printf '%s:%s\n' "$uid" "$gid" >"$stamp"
         chown "$uid:$gid" "$stamp"
+    fi
+
+    # CC_GROUPS is the wrapper's --gpu asking for the device's group to
+    # survive the drop. --clear-groups is otherwise right: a container that
+    # does not need a device has no business carrying root's groups around,
+    # and docker's own --group-add would do exactly that.
+    if [ -n "${CC_GROUPS:-}" ]; then
+        exec setpriv --reuid "$uid" --regid "$gid" --groups "$CC_GROUPS" -- "$@"
     fi
 
     exec setpriv --reuid "$uid" --regid "$gid" --clear-groups -- "$@"
