@@ -3,8 +3,16 @@
 # spotify and a 3D slicer.
 {
   pkgs,
+  inputs,
   ...
 }:
+
+let
+  # Bitwarden comes from its own, newer nixpkgs lock rather than the system
+  # one, which still carries the 2026.8.0 account-switch loop. The long why is
+  # on the nixpkgs-bitwarden input in flake.nix.
+  bitwardenPkgs = inputs.nixpkgs-bitwarden.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+in
 
 {
   # The `terminal` command and the choice of emulator behind it. Here rather
@@ -13,7 +21,7 @@
   imports = [ ./terminal.nix ];
 
   home.packages = with pkgs; [
-    bitwarden-desktop
+    bitwardenPkgs.bitwarden-desktop
     discord
     firefox
     # Nightly, not the 2021.01 release `openscad` points at. 2021.01 renders
