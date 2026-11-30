@@ -242,7 +242,6 @@
         fw12 = self.nixosConfigurations.fw12.config.system.build.toplevel;
         elitedesk = self.nixosConfigurations.elitedesk.config.system.build.toplevel;
         fw12-rack-headless = self.nixosConfigurations.fw12-rack-headless.config.system.build.toplevel;
-        rt-dellpromax-24 = self.homeConfigurations.rt-dellpromax-24.activationPackage;
       };
 
       # `nix fmt` on this repo. nixfmt-tree is a treefmt wrapper around
@@ -354,87 +353,6 @@
           ];
         };
 
-      };
-
-      # rt-dellpromax-24 is Ubuntu with nix as a plain package manager, not
-      # NixOS — hence standalone home-manager rather than a nixosConfiguration.
-      # niri itself is built from source into /usr/local by
-      # scripts/install-niri-from-source.sh (which also drops the gdm session
-      # entry); nix supplies the config plus the userland pieces that
-      # modules/niri.nix installs system-wide on fw12. See
-      # home/niri-generic-linux.nix.
-      homeConfigurations.rt-dellpromax-24 = home-manager.lib.homeManagerConfiguration {
-        pkgs = import nixpkgs {
-          system = "x86_64-linux";
-          config.allowUnfree = true;
-          # Supplies pkgs.nixgl.*, used by home/niri-generic-linux.nix to wrap
-          # DMS. Scoped to this host's pkgs, so fw12 is unaffected.
-          #
-          # Hand-rolled rather than inputs.nixgl.overlay: upstream's overlay
-          # reads `final.system`, which trips nixpkgs' "'system' has been
-          # renamed to 'stdenv.hostPlatform.system'" eval warning. This is
-          # the same thing with the flags spelled out for x86_64-linux.
-          overlays = [
-            (final: _: {
-              nixgl = import "${inputs.nixgl}/default.nix" {
-                pkgs = final;
-                enable32bits = true;
-                enableIntelX86Extensions = true;
-              };
-            })
-          ];
-        };
-        # dank-material-shell.nix reaches for inputs.dms, so this is required.
-        extraSpecialArgs = { inherit inputs; };
-        modules = [
-          ./hosts/rt-dellpromax-24.nix
-          # The same portable user environment fw12 and elitedesk get through
-          # home/default.nix -- git, bash, the fzf git functions, tmux.conf,
-          # the CLI tools. core.nix carries no NixOS dependency and no
-          # identity, so a standalone home-manager host can take it directly;
-          # hosts/rt-dellpromax-24.nix supplies the host-specific half.
-          ./home/core.nix
-          ./home/niri.nix
-          ./home/dank-material-shell.nix
-          ./home/niri-generic-linux.nix
-          # Deskflow as a *server* under niri, which needs an InputCapture
-          # portal backend niri does not provide. Separate from the niri module
-          # so it can be dropped on its own, same as the fw12 side.
-          ./home/deskflow-generic-linux.nix
-          # Same shared layout fw12 gets from modules/kanata.nix, driven by a
-          # systemd *user* service instead of a NixOS one. The uinput/group
-          # setup nix cannot do here is in `kanata-host-setup`, which that
-          # module puts on PATH -- run it once after the first switch.
-          ./home/kanata-generic-linux.nix
-          ./home/balena.nix
-          # Bambu Studio, nixGL-wrapped and defaulted to XWayland -- see the
-          # module header for both reasons. rt-dellpromax-24 only: it is unfree
-          # and so builds locally, and fw12 has no printer to talk to.
-          ./home/bambu-studio-generic-linux.nix
-          # oakctl (Luxonis' OAK4/RVC4 CLI) from upstream's installer rather
-          # than nixpkgs, which is several minor versions behind -- see the
-          # module header. It supplies the `oakctl-install` entry point plus
-          # the ~/.local/bin PATH entry the installer is no longer allowed to
-          # write into ~/.bashrc itself.
-          ./home/oakctl-generic-linux.nix
-          # Bluetooth keyboard *peripheral*: pair the phone to this machine and
-          # type on it from this keyboard. The home-manager module is the
-          # user-facing half only -- the server wants real root for its L2CAP
-          # sockets and bluetoothd wants --noplugin=input, neither of which
-          # home-manager may write -- so run `bt-kb-setup` once after the first
-          # switch, and again after an update that changes the package
-          # (`bt-kb-setup --status` says when the installed unit has drifted
-          # from the current build). fw12 is NixOS and takes that flake's
-          # nixosModules.default instead; bt-kb-setup refuses to run there, so
-          # the two routes cannot fight.
-          #
-          # The cost, same as on fw12: with bluetoothd's input plugin disabled
-          # this machine can no longer act as a Bluetooth HID *host*, i.e. no
-          # external Bluetooth keyboard or mouse. Audio and the rest of BlueZ
-          # are untouched.
-          inputs.bluetooth-keyboard-emulator.homeManagerModules.default
-          ./home/claude-container.nix
-        ];
       };
     };
 }

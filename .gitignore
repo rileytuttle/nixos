@@ -2,3 +2,8 @@
 # tracked on purpose; .claude/settings.local.json is just this machine's
 # approval of them, so it stays local.
 .claude/
+
+# `nix build`/`nixos-rebuild build` output symlinks -- point at a /nix/store
+# path on whichever machine ran the build, meaningless to commit.
+result
+result-*
