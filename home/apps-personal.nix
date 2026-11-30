@@ -3,6 +3,7 @@
 # spotify and a 3D slicer.
 {
   pkgs,
+  lib,
   inputs,
   ...
 }:
@@ -44,4 +45,15 @@ in
     xemu
     xournalpp
   ];
+
+  # Pin the slack:// URI scheme to the Slack desktop app -- see the matching
+  # comment in hosts/rt-dellpromax.nix for why this is an activation script
+  # and NOT xdg.mimeApps.enable. That option symlinks ~/.config/mimeapps.list
+  # into the read-only nix store; Slack rewrites that file itself on every
+  # launch to re-register as a handler, that rewrite then fails with
+  # "Read-only file system", and Slack hangs on "Launching..." forever instead
+  # of opening.
+  home.activation.slackMimeDefault = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    $DRY_RUN_CMD ${pkgs.xdg-utils}/bin/xdg-mime default slack.desktop x-scheme-handler/slack
+  '';
 }
