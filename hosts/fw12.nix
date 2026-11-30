@@ -10,6 +10,7 @@
   imports = [
     ./fw12-hardware-configuration.nix
     ../modules/kanata.nix
+    ../modules/kanata-tablet-watcher.nix
     ../modules/ssh.nix
     ../modules/tailscale.nix
     ../modules/kde.nix
