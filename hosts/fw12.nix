@@ -82,20 +82,18 @@
   # Power management
   boot.resumeDevice = "/dev/disk/by-uuid/bcddfcc6-5946-4b9d-b288-904520de5ac0";
 
-  # DMS idle/power-menu actions. Suspend behavior stays "Suspend" (0) on
-  # purpose: DMS's own SuspendThenHibernate behavior calls systemctl
-  # directly and ignores customPowerActionSuspend, which would skip
-  # closing Bitwarden. Timeouts are in seconds.
+  # DMS power-menu actions. The idle/lock/suspend timeouts themselves live
+  # in home/dank-material-shell.nix (shared with rt-dellpromax) -- this is
+  # just the fw12-specific override that routes suspend/hibernate through
+  # smart-sleep instead of DMS's own systemctl calls.
+  #
+  # This is also why batterySuspendBehavior stays "Suspend" (0) rather than
+  # DMS's own "Suspend then Hibernate": that DMS-native behavior calls
+  # systemctl directly on timeout and ignores customPowerActionSuspend
+  # entirely, which would skip closing Bitwarden before hibernating.
   home-manager.users.rileytuttle.programs.dank-material-shell.settings = {
     customPowerActionSuspend = "smart-sleep suspend-then-hibernate";
     customPowerActionHibernate = "smart-sleep hibernate";
-    lockBeforeSuspend = true;
-    batteryLockTimeout = 300;
-    batterySuspendTimeout = 600;
-    batterySuspendBehavior = 0;
-    acLockTimeout = 900;
-    acSuspendTimeout = 1800;
-    acSuspendBehavior = 0;
   };
 
   # Pin DMS to dark, always. The light/dark switch is actually read from
