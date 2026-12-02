@@ -186,6 +186,4 @@ in
     enable = true;
     defaultOptions = [ "--layout=reverse" ];
   };
-
-  services.ssh-agent.enable = true;
 }
