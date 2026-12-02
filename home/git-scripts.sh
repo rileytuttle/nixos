@@ -7,7 +7,7 @@ unalias grbi 2>/dev/null
 unalias gsu 2>/dev/null
 
 function get_branch() {
-    git branch | fzf-tmux --ansi -1 $@ | sed 's/^[*+]\?\s*//'
+    git branch | fzf-tmux --ansi -1 --multi $@ | sed 's/^[*+]\?\s*//'
 }
 
 function gb() {
@@ -21,8 +21,8 @@ function gb() {
 
 function gbd() {
     branch_names=$(get_branch)
-    if [[ $branch_name ]]; then
-        git branch --delete $branch_name
+    if [[ $branch_names ]]; then
+        git branch --delete $branch_names
     fi
 }
 
