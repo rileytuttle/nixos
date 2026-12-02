@@ -110,10 +110,27 @@ in
     shellAliases = {
       gst = "git status";
       calc = "python3 -i -c \"from math import *; import numpy as np\"";
-      # mkDefault because this one is NixOS-only: a standalone home-manager
-      # host has no nixos-rebuild and overrides it with its own switch
-      # command. A plain second definition of the same key would conflict.
-      rebuild = lib.mkDefault "sudo nixos-rebuild switch --flake $HOME/nixos#$(hostname)";
+      # One alias, either kind of host: `nixos-rebuild` only exists on a
+      # NixOS system, so its presence on PATH is what picks the branch --
+      # real NixOS gets a system rebuild, a plain-home-manager host (fw12,
+      # elitedesk and rt-dellpromax-24 used to be Ubuntu like this) gets
+      # `home-manager switch` instead, using the `user@host` attribute name
+      # home-manager's own flake template uses (there's no NixOS
+      # nixosConfigurations.<host> to collide with here).
+      #
+      # mkDefault because the flake path assumes the config lives at
+      # ~/nixos: a host whose NixOS flake lives elsewhere (rt-dellpromax is
+      # real NixOS now, but its flake is `~/havoc-nix-dotfiles`, a separate
+      # repo -- see that repo's home/rebuild-alias.nix) overrides this whole
+      # string with its own. A plain second definition of the same key would
+      # conflict instead of overriding.
+      rebuild = lib.mkDefault ''
+        if command -v nixos-rebuild >/dev/null 2>&1; then
+          sudo nixos-rebuild switch --flake $HOME/nixos#$(hostname)
+        else
+          home-manager switch --flake $HOME/nixos#$(whoami)@$(hostname)
+        fi
+      '';
       update = "nix flake update --flake $HOME/nixos";
     };
 
