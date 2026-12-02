@@ -449,10 +449,15 @@ define-command -docstring "Wq: write the buffer with sudo, then quit" Wq %{ rt-s
 # never opened just left its help box on screen.
 #
 # rt-fzf <dir> <items-cmd> <handler> <fzf-args> writes a small sh script and
-# runs it in a tmux pane under this client (inside tmux) or in a new terminal
-# window through kakoune's `terminal` command (outside it). The script cd's to
-# <dir>, pipes <items-cmd> into fzf, and sends each picked line back to this
-# client over `kak -p` as `<handler> <dir> <line>`.
+# runs it in a tmux pane under this client (inside tmux) or in a terminal
+# titled "kak-fzf" (outside it). That title, rather than kakoune's generic
+# `terminal` command, is what lets niri-config.kdl's window-rule turn it into
+# a small floating dropdown at the bottom of the screen instead of niri's
+# usual new-column-to-the-side placement -- going through kakoune's `terminal`
+# command would spawn it via the fixed `termcmd` option, which has no room for
+# a per-call --title. The script cd's to <dir>, pipes <items-cmd> into fzf,
+# and sends each picked line back to this client over `kak -p` as
+# `<handler> <dir> <line>`.
 #
 # Where to look when it misbehaves:
 #   - tmux refusing the split  -> `fail` in the status line
@@ -532,7 +537,8 @@ EOF
             die "tmux split-window failed: $err"
         fi
     else
-        printf 'terminal sh %s\n' "$(kq "$script")"
+        term=$(command -v terminal) || die 'terminal is not on PATH'
+        setsid "$term" --title kak-fzf -- sh "$script" </dev/null >/dev/null 2>&1 &
     fi
 }}
 

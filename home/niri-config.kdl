@@ -347,6 +347,23 @@ window-rule {
     default-floating-position x=24 y=24 relative-to="bottom-right"
 }
 
+// Kakoune fzf pickers (ctrl-p f / ctrl-p v / ctrl-p b / ctrl-p g in
+// dotfiles/kakrc, via rt-fzf) run outside tmux spawn a terminal titled
+// "kak-fzf" (set with `terminal --title kak-fzf`). Niri's default placement
+// for a new window is a new column beside the current one, which here would
+// just mean scrolling the view sideways to see the picker. Floating it and
+// anchoring to the bottom edge instead gives a small "dropdown" below the
+// current window -- the closest niri (a scrollable tiling WM with no real
+// splits) gets to a tmux-style horizontal split.
+window-rule {
+    match title="kak-fzf"
+    open-floating true
+    open-focused true
+    default-column-width { proportion 0.7; }
+    default-window-height { proportion 0.4; }
+    default-floating-position x=0 y=0 relative-to="bottom"
+}
+
 // Example: block out two password managers from screen capture.
 // (This example rule is commented out with a "/-" in front.)
 /-window-rule {
