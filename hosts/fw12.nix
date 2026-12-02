@@ -21,6 +21,7 @@
     ../modules/deskflow.nix
     ../modules/local-nginx.nix
     ../modules/android-tools.nix
+    ../modules/usbmuxd.nix
     ../modules/niri.nix
     ../modules/smart-sleep.nix
     ../modules/docker.nix
