@@ -17,15 +17,17 @@
 
   networking.hostName = "fw12-rack-headless";
 
-  # rileytuttle's GitHub SSH deploy key, decrypted from
-  # secrets/fw12-rack-headless.yaml at activation -- see .sops.yaml for
-  # which age keys can decrypt it. This key is this-host-only; fw12 and
-  # elitedesk each have their own, separately encrypted.
-  sops.secrets.github_ssh_key = {
-    sopsFile = ../secrets/fw12-rack-headless.yaml;
-    owner = "rileytuttle";
-    path = "/home/rileytuttle/.ssh/id_ed25519_github";
-    mode = "0400";
+  # rileytuttle's GitHub SSH deploy key, generated and deployed through
+  # clan's vars system -- see hosts/fw12.nix for the full explanation.
+  # This host never got a key under the old sops-nix flow, so this is
+  # first-time setup, not a migration.
+  clan.core.vars.generators.github-ssh-key = {
+    files."github_ed25519".owner = "rileytuttle";
+    files."github_ed25519.pub".secret = false;
+    runtimeInputs = [ pkgs.openssh ];
+    script = ''
+      ssh-keygen -t ed25519 -N "" -C "${config.clan.core.settings.machine.name} github deploy key" -f "$out"/github_ed25519
+    '';
   };
 
   # This is fw12's original mainboard -- 13th-gen Intel (Raptor Lake), i915

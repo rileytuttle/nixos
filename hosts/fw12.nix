@@ -33,15 +33,20 @@
 
   networking.hostName = "fw12"; # whatever you want
 
-  # rileytuttle's GitHub SSH deploy key, decrypted from secrets/fw12.yaml
-  # at activation -- see .sops.yaml for which age keys can decrypt it.
-  # This key is fw12-only; elitedesk and fw12-rack-headless each have
-  # their own, separately encrypted.
-  sops.secrets.github_ssh_key = {
-    sopsFile = ../secrets/fw12.yaml;
-    owner = "rileytuttle";
-    path = "/home/rileytuttle/.ssh/id_ed25519_github";
-    mode = "0400";
+  # rileytuttle's GitHub SSH deploy key, generated and deployed through
+  # clan's vars system (replaces the old sops.secrets.github_ssh_key --
+  # see git history). The public half is not secret, so it's readable
+  # straight out of the repo at
+  # vars/per-machine/fw12/github-ssh-key/github_ed25519.pub/value for
+  # pasting into GitHub. The path below feeds home/default.nix's ssh
+  # config via home-manager.extraSpecialArgs in flake.nix.
+  clan.core.vars.generators.github-ssh-key = {
+    files."github_ed25519".owner = "rileytuttle";
+    files."github_ed25519.pub".secret = false;
+    runtimeInputs = [ pkgs.openssh ];
+    script = ''
+      ssh-keygen -t ed25519 -N "" -C "${config.clan.core.settings.machine.name} github deploy key" -f "$out"/github_ed25519
+    '';
   };
 
   # WiFi is handled by NetworkManager (already enabled in common.nix)

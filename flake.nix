@@ -54,13 +54,24 @@
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
-    # Encrypted per-host secrets (GitHub SSH deploy keys, etc.), decrypted
-    # at activation. Each host can only decrypt its own secrets file --
-    # see .sops.yaml for the key groups.
-    sops-nix = {
-      url = "github:Mic92/sops-nix";
+    # Machine inventory + CLI (clan.lol) on top of this same nixosSystem
+    # setup -- wraps nixosConfigurations below rather than replacing it.
+    # `nix develop .#clan` exposes its CLI as `clan`.
+    clan-core = {
+      url = "git+https://git.clan.lol/clan/clan-core?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Encrypted per-host secrets (GitHub SSH deploy keys, etc.), decrypted
+    # at activation. Each host can only decrypt its own secrets file --
+    # see .sops.yaml for the key groups. Being phased out in favor of
+    # clan's own vars system (see clan-core above), which also imports
+    # sops-nix internally -- following clan-core's copy instead of pulling
+    # a second one avoids two different-revision copies of the same
+    # module both declaring `sops.gnupg.home` and colliding. Drop this
+    # input entirely once hosts/*.nix no longer import
+    # nixosModules.sops directly.
+    sops-nix.follows = "clan-core/sops-nix";
 
     nix-colors = {
       url = "github:misterio77/nix-colors";
@@ -103,6 +114,7 @@
       nixpkgs,
       home-manager,
       nixos-hardware,
+      clan-core,
       ...
     }@inputs:
     let
@@ -118,6 +130,143 @@
       pkgsUnfree = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
+      };
+
+      # Wraps the three nixosConfigurations below in clan's machine
+      # inventory rather than replacing them -- each machine's `imports`
+      # list is exactly what used to be that host's `modules = [ ... ]` in
+      # a direct `nixpkgs.lib.nixosSystem` call. `specialArgs` moves from
+      # being repeated per-host to one clan-level setting.
+      clan = clan-core.lib.clan {
+        inherit self;
+        specialArgs = { inherit inputs; };
+        meta.name = "rileytuttle";
+
+        machines = {
+          fw12 = {
+            nixpkgs.hostPlatform = "x86_64-linux";
+            imports = [
+              # Not framework-12-13th-gen-intel: this is the Intel Core Series 3
+              # mainboard ("Core 5 320", family 6 model 213), and that module's
+              # one distinctive setting -- pinctrl_tigerlake in initrd, to beat
+              # soc_button_array to the tablet-mode GPIO -- is dead here. On this
+              # board the pinctrl driver is pinctrl_intel_platform, INT33D3:00
+              # has no driver bound at all, and orientation comes off the EC
+              # (cros-ec-lid-angle in /sys/bus/iio/devices) instead.
+              #
+              # nixos-hardware has no Framework 12 Core-Series-3 module yet (as of
+              # rev 1b418b8, 2026-10-22), so import the generation-neutral 12-inch
+              # base by path. That still brings fwupd, framework-laptop-kmod,
+              # framework-tool, iio sensors, tlp and the SSD tuning; only the
+              # 13th-gen-specific initrd module is dropped.
+              (inputs.nixos-hardware + "/framework/12-inch/common")
+              (inputs.nixos-hardware + "/common/cpu/intel")
+              ./hosts/fw12.nix
+              ./modules/common.nix
+              home-manager.nixosModules.home-manager
+              (
+                {
+                  config,
+                  ...
+                }:
+                {
+                  home-manager.useGlobalPkgs = true;
+                  home-manager.useUserPackages = true;
+                  # niri.nix and dank-material-shell.nix are separate, fw12-only
+                  # home-manager files (not part of home/default.nix) so either
+                  # one can be dropped from this list on its own if it doesn't
+                  # work out.
+                  home-manager.users.rileytuttle = {
+                    imports = [
+                      ./home/default.nix
+                      ./home/niri.nix
+                      ./home/dank-material-shell.nix
+                      ./home/claude-container.nix
+                    ];
+                  };
+
+                  # The laptop's second account -- see home/courtneycooke.nix and
+                  # the users.users.courtneycooke block in hosts/fw12.nix. It gets
+                  # none of the four files above: Plasma is the session (the
+                  # default from modules/common.nix), so niri/DMS aren't in play,
+                  # and default.nix is Riley's identity by definition.
+                  home-manager.users.courtneycooke = {
+                    imports = [ ./home/courtneycooke.nix ];
+                  };
+                  home-manager.extraSpecialArgs = {
+                    inherit inputs;
+                    githubSshKeyPath = config.clan.core.vars.generators.github-ssh-key.files."github_ed25519".path;
+                  };
+                }
+              )
+            ];
+          };
+
+          elitedesk = {
+            nixpkgs.hostPlatform = "x86_64-linux";
+            imports = [
+              ./hosts/elitedesk.nix
+              ./modules/common.nix
+              home-manager.nixosModules.home-manager
+              (
+                {
+                  config,
+                  ...
+                }:
+                {
+                  home-manager.useGlobalPkgs = true;
+                  home-manager.useUserPackages = true;
+                  home-manager.users.rileytuttle = import ./home/default.nix;
+                  home-manager.extraSpecialArgs = {
+                    inherit inputs;
+                    githubSshKeyPath = config.clan.core.vars.generators.github-ssh-key.files."github_ed25519".path;
+                  };
+                }
+              )
+            ];
+          };
+
+          # fw12's original 13th-gen-Intel mainboard, pulled when fw12 moved to
+          # the Core Series 3 board, now reused headless in a server rack. See
+          # hosts/fw12-rack-headless.nix. framework-12-13th-gen-intel is the
+          # flake-registered module for this generation (unlike the Core
+          # Series 3 board, nixos-hardware already has one for it, so no
+          # path-import workaround needed here).
+          fw12-rack-headless = {
+            nixpkgs.hostPlatform = "x86_64-linux";
+            imports = [
+              nixos-hardware.nixosModules."framework-12-13th-gen-intel"
+              ./hosts/fw12-rack-headless.nix
+              ./modules/common.nix
+              home-manager.nixosModules.home-manager
+              (
+                {
+                  config,
+                  ...
+                }:
+                {
+                  home-manager.useGlobalPkgs = true;
+                  home-manager.useUserPackages = true;
+                  # The normal personal home-manager profile, same as elitedesk --
+                  # no attempt yet to strip out the GUI-only parts (apps-personal.nix)
+                  # that a headless rack server will never use. Revisit once this
+                  # host is actually running. claude-container is on top, same as
+                  # fw12, since hosts/fw12-rack-headless.nix configures it.
+                  home-manager.users.rileytuttle = {
+                    imports = [
+                      ./home/default.nix
+                      ./home/claude-container.nix
+                    ];
+                  };
+                  home-manager.extraSpecialArgs = {
+                    inherit inputs;
+                    githubSshKeyPath = config.clan.core.vars.generators.github-ssh-key.files."github_ed25519".path;
+                  };
+                }
+              )
+            ];
+          };
+        };
       };
     in
     {
@@ -152,75 +301,87 @@
         };
       };
 
-      # `nix develop .#gpu` -- the once-in-a-while GPU toolbox. Deliberately
-      # not in any host's systemPackages: these get reached for when
-      # something looks wrong, not daily.
-      #
-      # Worth having as a devShell rather than ad-hoc `nix shell nixpkgs#...`
-      # for two reasons: it pins the tools to this flake's nixpkgs, so Mesa
-      # here matches the Mesa the system is running, and it records which
-      # tools actually work on this hardware. That last part is not obvious --
-      # see the note on intel_gpu_top below.
-      devShells.${system}.gpu = pkgs.mkShell {
-        packages = with pkgs; [
-          # Live per-process utilization. Reads DRM fdinfo, which is why it
-          # works on xe and needs no root.
-          #
-          # READ THE DEC COLUMN FOR TRANSCODES, NOT GPU%. nvtop's xe backend
-          # (src/extract_gpuinfo_intel_xe.c) builds gpu_usage from
-          # drm-cycles-rcs + drm-cycles-ccs only; drm-cycles-vcs goes to a
-          # separate decode_usage field shown under DEC, and drm-cycles-vecs
-          # is counted toward the cycles total but assigned to no usage field
-          # whatsoever. A hevc_qsv job therefore reads GPU% 0 -- measured on
-          # fw12 at vcs 99.6% / vecs 53.8% with GPU% showing 0 -- and the
-          # VEBOX time that vpp_qsv scaling spends is not visible in any
-          # column. Desktop processes do show a GPU% because compositing is
-          # render work. `nix run .#xe-engine-util` prints all five engines.
-          #
-          # NOT intel-gpu-tools: as of 2.3 intel_gpu_top's engine counters
-          # only know the i915 PMU. On this board it finds the card
-          # (`intel_gpu_top -L` prints "Intel Pantherlake (Gen30)") and then
-          # fails with "Failed to detect engines!" for every -d filter. xe's
-          # PMU exists, just under another name:
-          # /sys/bus/event_source/devices/xe_0000_00_02.0
-          nvtopPackages.intel
+      # Dynamic attribute paths like devShells.${system} can't be defined
+      # twice (same reason apps.${system} above is one attrset), so both
+      # devShells live here together.
+      devShells.${system} = {
+        # `nix develop .#gpu` -- the once-in-a-while GPU toolbox. Deliberately
+        # not in any host's systemPackages: these get reached for when
+        # something looks wrong, not daily.
+        #
+        # Worth having as a devShell rather than ad-hoc `nix shell nixpkgs#...`
+        # for two reasons: it pins the tools to this flake's nixpkgs, so Mesa
+        # here matches the Mesa the system is running, and it records which
+        # tools actually work on this hardware. That last part is not obvious --
+        # see the note on intel_gpu_top below.
+        gpu = pkgs.mkShell {
+          packages = with pkgs; [
+            # Live per-process utilization. Reads DRM fdinfo, which is why it
+            # works on xe and needs no root.
+            #
+            # READ THE DEC COLUMN FOR TRANSCODES, NOT GPU%. nvtop's xe backend
+            # (src/extract_gpuinfo_intel_xe.c) builds gpu_usage from
+            # drm-cycles-rcs + drm-cycles-ccs only; drm-cycles-vcs goes to a
+            # separate decode_usage field shown under DEC, and drm-cycles-vecs
+            # is counted toward the cycles total but assigned to no usage field
+            # whatsoever. A hevc_qsv job therefore reads GPU% 0 -- measured on
+            # fw12 at vcs 99.6% / vecs 53.8% with GPU% showing 0 -- and the
+            # VEBOX time that vpp_qsv scaling spends is not visible in any
+            # column. Desktop processes do show a GPU% because compositing is
+            # render work. `nix run .#xe-engine-util` prints all five engines.
+            #
+            # NOT intel-gpu-tools: as of 2.3 intel_gpu_top's engine counters
+            # only know the i915 PMU. On this board it finds the card
+            # (`intel_gpu_top -L` prints "Intel Pantherlake (Gen30)") and then
+            # fails with "Failed to detect engines!" for every -d filter. xe's
+            # PMU exists, just under another name:
+            # /sys/bus/event_source/devices/xe_0000_00_02.0
+            nvtopPackages.intel
 
-          pciutils # lspci
-          libva-utils # vainfo -- video decode/encode profiles
-          vulkan-tools # vulkaninfo --summary, vkcube
-          mesa-demos # eglinfo, glxinfo; 400+ binaries, hence shell-only
+            pciutils # lspci
+            libva-utils # vainfo -- video decode/encode profiles
+            vulkan-tools # vulkaninfo --summary, vkcube
+            mesa-demos # eglinfo, glxinfo; 400+ binaries, hence shell-only
 
-          glmark2 # OpenGL benchmark
-          vkmark # Vulkan benchmark
-          clpeak # OpenCL compute throughput
-        ];
+            glmark2 # OpenGL benchmark
+            vkmark # Vulkan benchmark
+            clpeak # OpenCL compute throughput
+          ];
 
-        shellHook = ''
-          cat <<'EOF'
-          GPU toolbox. Measured on fw12 (Core Series 3 / Wildcat Lake, xe):
+          shellHook = ''
+            cat <<'EOF'
+            GPU toolbox. Measured on fw12 (Core Series 3 / Wildcat Lake, xe):
 
-            nvtop                        live util, per-process, no root
-                                         GPU% is render+compute ONLY: video
-                                         transcodes show under DEC, and the
-                                         VEBOX (scaling) engine nowhere.
-            nix run .#xe-engine-util     all five engines incl. vecs, live
-                                         until Ctrl-C. Optional PID to watch
-                                         one process, --once for a single
-                                         sample. No devShell needed.
-            lspci -nnk | grep -A3 VGA    which driver claimed the GPU
-            vainfo                       video decode/encode profiles
-            vulkaninfo --summary         Vulkan devices
-            eglinfo -B | grep -i render  GL renderer -- "llvmpipe" here means
-                                         you are rendering on the CPU
-            vkcube --c 100               end-to-end render smoke test
+              nvtop                        live util, per-process, no root
+                                           GPU% is render+compute ONLY: video
+                                           transcodes show under DEC, and the
+                                           VEBOX (scaling) engine nowhere.
+              nix run .#xe-engine-util     all five engines incl. vecs, live
+                                           until Ctrl-C. Optional PID to watch
+                                           one process, --once for a single
+                                           sample. No devShell needed.
+              lspci -nnk | grep -A3 VGA    which driver claimed the GPU
+              vainfo                       video decode/encode profiles
+              vulkaninfo --summary         Vulkan devices
+              eglinfo -B | grep -i render  GL renderer -- "llvmpipe" here means
+                                           you are rendering on the CPU
+              vkcube --c 100               end-to-end render smoke test
 
-            glmark2-wayland              OpenGL bench      (scored 3317)
-            glmark2-wayland --fullscreen  ...at real resolution
-            glmark2-wayland --run-forever sustained load, to watch nvtop move
-            vkmark                       Vulkan bench      (scored 13946)
-            clpeak                       OpenCL   (1251 GFLOPS fp32 / 2485 fp16)
-          EOF
-        '';
+              glmark2-wayland              OpenGL bench      (scored 3317)
+              glmark2-wayland --fullscreen  ...at real resolution
+              glmark2-wayland --run-forever sustained load, to watch nvtop move
+              vkmark                       Vulkan bench      (scored 13946)
+              clpeak                       OpenCL   (1251 GFLOPS fp32 / 2485 fp16)
+            EOF
+          '';
+        };
+
+        # `nix develop .#clan` -- the clan.lol CLI, for `clan machines list`,
+        # `clan secrets ...`, `clan vars ...`. Not installed globally; this
+        # flake's clan-core input pins the version it's run against.
+        clan = pkgs.mkShell {
+          packages = [ clan-core.packages.${system}.clan-cli ];
+        };
       };
 
       # The scripts carried over from the old Configs repo. Exposed as packages
@@ -259,108 +420,12 @@
       # is deprecated.
       formatter.${system} = pkgs.nixfmt-tree;
 
-      nixosConfigurations = {
-
-        fw12 = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = { inherit inputs; };
-          modules = [
-            # Not framework-12-13th-gen-intel: this is the Intel Core Series 3
-            # mainboard ("Core 5 320", family 6 model 213), and that module's
-            # one distinctive setting -- pinctrl_tigerlake in initrd, to beat
-            # soc_button_array to the tablet-mode GPIO -- is dead here. On this
-            # board the pinctrl driver is pinctrl_intel_platform, INT33D3:00
-            # has no driver bound at all, and orientation comes off the EC
-            # (cros-ec-lid-angle in /sys/bus/iio/devices) instead.
-            #
-            # nixos-hardware has no Framework 12 Core-Series-3 module yet (as of
-            # rev 1b418b8, 2026-10-22), so import the generation-neutral 12-inch
-            # base by path. That still brings fwupd, framework-laptop-kmod,
-            # framework-tool, iio sensors, tlp and the SSD tuning; only the
-            # 13th-gen-specific initrd module is dropped.
-            (inputs.nixos-hardware + "/framework/12-inch/common")
-            (inputs.nixos-hardware + "/common/cpu/intel")
-            ./hosts/fw12.nix
-            ./modules/common.nix
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              # niri.nix and dank-material-shell.nix are separate, fw12-only
-              # home-manager files (not part of home/default.nix) so either
-              # one can be dropped from this list on its own if it doesn't
-              # work out.
-              home-manager.users.rileytuttle = {
-                imports = [
-                  ./home/default.nix
-                  ./home/niri.nix
-                  ./home/dank-material-shell.nix
-                  ./home/claude-container.nix
-                ];
-              };
-
-              # The laptop's second account -- see home/courtneycooke.nix and
-              # the users.users.courtneycooke block in hosts/fw12.nix. It gets
-              # none of the four files above: Plasma is the session (the
-              # default from modules/common.nix), so niri/DMS aren't in play,
-              # and default.nix is Riley's identity by definition.
-              home-manager.users.courtneycooke = {
-                imports = [ ./home/courtneycooke.nix ];
-              };
-              home-manager.extraSpecialArgs = { inherit inputs; };
-            }
-          ];
-        };
-
-        elitedesk = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = { inherit inputs; };
-          modules = [
-            ./hosts/elitedesk.nix
-            ./modules/common.nix
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.users.rileytuttle = import ./home/default.nix;
-              home-manager.extraSpecialArgs = { inherit inputs; };
-            }
-          ];
-        };
-
-        # fw12's original 13th-gen-Intel mainboard, pulled when fw12 moved to
-        # the Core Series 3 board, now reused headless in a server rack. See
-        # hosts/fw12-rack-headless.nix. framework-12-13th-gen-intel is the
-        # flake-registered module for this generation (unlike the Core
-        # Series 3 board, nixos-hardware already has one for it, so no
-        # path-import workaround needed here).
-        fw12-rack-headless = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = { inherit inputs; };
-          modules = [
-            nixos-hardware.nixosModules."framework-12-13th-gen-intel"
-            ./hosts/fw12-rack-headless.nix
-            ./modules/common.nix
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              # The normal personal home-manager profile, same as elitedesk --
-              # no attempt yet to strip out the GUI-only parts (apps-personal.nix)
-              # that a headless rack server will never use. Revisit once this
-              # host is actually running. claude-container is on top, same as
-              # fw12, since hosts/fw12-rack-headless.nix configures it.
-              home-manager.users.rileytuttle = {
-                imports = [
-                  ./home/default.nix
-                  ./home/claude-container.nix
-                ];
-              };
-              home-manager.extraSpecialArgs = { inherit inputs; };
-            }
-          ];
-        };
-
-      };
+      # Built by the `clan` binding above -- see it for the per-host
+      # `imports` lists (unchanged from the old direct nixosSystem calls).
+      # clanInternals is what the `clan` CLI itself reads (`clan machines
+      # list`, `clan secrets`, `clan vars`) -- without it the CLI can
+      # evaluate this flake but has nothing to list.
+      inherit (clan.config) nixosConfigurations nixosModules clanInternals;
+      clan = clan.config;
     };
 }
