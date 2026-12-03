@@ -1,0 +1,36 @@
+# Maps each per-host secrets file to the age keys allowed to decrypt it.
+#
+# &admin is Riley's own age key (lives at ~/.config/sops/age/keys.txt on
+# whichever machine edits secrets) -- it can decrypt and re-encrypt any
+# file here. &fw12 / &elitedesk / &rack are each host's own age key,
+# derived from that host's SSH host key via ssh-to-age, so each host can
+# decrypt only its own secrets.yaml and nothing else.
+#
+# The placeholders below are not real keys. Replace each with the
+# matching `age1...` public key before running `sops` against any file
+# in secrets/ -- see the step-by-step instructions for how each one is
+# generated.
+keys:
+  - &admin age1rxmnturzrhq0de6n2w34rewl9f747xj3h0aaywz7rd8yfjclguls7mjg5x
+  - &fw12 age1fgawv73y8n3zsndd2z98vxkjvdanrkevafzngxkxumnsry5j7dvqzqaz47
+  - &elitedesk age1REPLACE_WITH_ELITEDESK_HOST_AGE_PUBKEY
+  - &rack age1REPLACE_WITH_FW12_RACK_HEADLESS_HOST_AGE_PUBKEY
+
+creation_rules:
+  - path_regex: secrets/fw12\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *fw12
+
+  - path_regex: secrets/elitedesk\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *elitedesk
+
+  - path_regex: secrets/fw12-rack-headless\.yaml$
+    key_groups:
+      - age:
+          - *admin
+          - *rack

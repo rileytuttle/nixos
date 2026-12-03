@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 
@@ -11,9 +12,21 @@
     ../modules/ssh.nix
     ../modules/tailscale.nix
     ../modules/docker.nix
+    inputs.sops-nix.nixosModules.sops
   ];
 
   networking.hostName = "fw12-rack-headless";
+
+  # rileytuttle's GitHub SSH deploy key, decrypted from
+  # secrets/fw12-rack-headless.yaml at activation -- see .sops.yaml for
+  # which age keys can decrypt it. This key is this-host-only; fw12 and
+  # elitedesk each have their own, separately encrypted.
+  sops.secrets.github_ssh_key = {
+    sopsFile = ../secrets/fw12-rack-headless.yaml;
+    owner = "rileytuttle";
+    path = "/home/rileytuttle/.ssh/id_ed25519_github";
+    mode = "0400";
+  };
 
   # This is fw12's original mainboard -- 13th-gen Intel (Raptor Lake), i915
   # iGPU, no NPU -- pulled when fw12 itself moved to the Core Series 3 board

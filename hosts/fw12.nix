@@ -28,9 +28,21 @@
     ../modules/kicad.nix
     ../modules/tdarr-node.nix
     inputs.bluetooth-keyboard-emulator.nixosModules.default
+    inputs.sops-nix.nixosModules.sops
   ];
 
   networking.hostName = "fw12"; # whatever you want
+
+  # rileytuttle's GitHub SSH deploy key, decrypted from secrets/fw12.yaml
+  # at activation -- see .sops.yaml for which age keys can decrypt it.
+  # This key is fw12-only; elitedesk and fw12-rack-headless each have
+  # their own, separately encrypted.
+  sops.secrets.github_ssh_key = {
+    sopsFile = ../secrets/fw12.yaml;
+    owner = "rileytuttle";
+    path = "/home/rileytuttle/.ssh/id_ed25519_github";
+    mode = "0400";
+  };
 
   # WiFi is handled by NetworkManager (already enabled in common.nix)
   # but laptops often need firmware

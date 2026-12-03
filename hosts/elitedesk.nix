@@ -14,9 +14,21 @@
     ../modules/mergerfs.nix
     ../modules/jellyfin-server.nix
     ../modules/remote-backup.nix
+    inputs.sops-nix.nixosModules.sops
   ];
 
   networking.hostName = "elitedesk"; # whatever you want
+
+  # rileytuttle's GitHub SSH deploy key, decrypted from secrets/elitedesk.yaml
+  # at activation -- see .sops.yaml for which age keys can decrypt it.
+  # This key is elitedesk-only; fw12 and fw12-rack-headless each have
+  # their own, separately encrypted.
+  sops.secrets.github_ssh_key = {
+    sopsFile = ../secrets/elitedesk.yaml;
+    owner = "rileytuttle";
+    path = "/home/rileytuttle/.ssh/id_ed25519_github";
+    mode = "0400";
+  };
 
   services.remoteBackup = {
     enable = true;

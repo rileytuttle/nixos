@@ -54,6 +54,14 @@
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
+    # Encrypted per-host secrets (GitHub SSH deploy keys, etc.), decrypted
+    # at activation. Each host can only decrypt its own secrets file --
+    # see .sops.yaml for the key groups.
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-colors = {
       url = "github:misterio77/nix-colors";
     };
