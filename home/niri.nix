@@ -19,6 +19,7 @@
   # home/default.nix. rt-dellpromax-24 takes niri without it.
   imports = [ ./terminal.nix ];
 
-  home.packages = with pkgs; [ wvkbd ];
+  # playerctl backs config.kdl's XF86AudioPlay/Next/Prev/Stop binds below.
+  home.packages = with pkgs; [ wvkbd playerctl ];
   xdg.configFile."niri/config.kdl".source = ./niri-config.kdl;
 }
