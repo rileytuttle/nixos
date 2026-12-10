@@ -21,21 +21,17 @@
 
 let
   # ---- The emulator. This is the swap point. ------------------------------
-  exe = "${pkgs.kdePackages.konsole}/bin/konsole";
+  exe = "${pkgs.gnome-terminal}/bin/gnome-terminal";
 
-  # Flags that give the window a title. konsole has no --title: its window
-  # title comes from the profile's tab-title *format*, which defaults to
-  # "%d : %n" and ignores whatever the program inside the terminal sets, so
-  # an escape-sequence title would be dropped on the floor. Overriding
-  # tabtitle with a literal is what actually makes the title stick -- which
-  # is what the kak-notepad window rule in niri-config.kdl matches on.
+  # gnome-terminal takes its window title directly via --title, unlike
+  # konsole (which needed a profile tab-title override instead).
   #
   # "$title" here is a shell variable in the generated script, not a nix
   # interpolation; nix only expands ''${...}, never a bare $name.
-  titleArgs = ''-p "tabtitle=$title"'';
+  titleArgs = ''--title="$title"'';
 
   # The flag after which everything is the command to run inside the terminal.
-  execArgs = "-e";
+  execArgs = "--";
   # ------------------------------------------------------------------------
 in
 {
