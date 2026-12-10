@@ -23,6 +23,10 @@ in
   # whatever is set here. One source, no shadowing.
   programs.git = {
     enable = true;
+    # Equivalent to `git lfs install`, but declarative -- home-manager owns
+    # ~/.config/git/config (a nix-store symlink), so running that command
+    # directly fails with "Read-only file system" trying to write it there.
+    lfs.enable = true;
     settings = {
       # No user.email here on purpose -- see the header. The personal hosts
       # get a global one from home/default.nix; rt-dellpromax-24 is a work
