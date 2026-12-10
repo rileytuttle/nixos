@@ -193,6 +193,14 @@
     "dialout"
   ];
 
+  # Lets rt-dellpromax (the work laptop, a separate flake/repo) ssh in as
+  # rileytuttle with no password and no ssh-copy-id -- its public key is not
+  # a secret, so it's just declared here instead of going through
+  # sops-nix/clan vars like the github deploy key above does.
+  users.users.rileytuttle.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID1lIP9RTF157uUhWcJesJqetY3DU14S+INaSgQWcxk8 riley.tuttle@havocai.com"
+  ];
+
   # Second account on this laptop: Courtney, a plain Plasma desktop user.
   # Declared here rather than in modules/common.nix because that file is
   # shared with elitedesk, and this account only belongs on the laptop.
