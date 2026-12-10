@@ -421,6 +421,10 @@
         "balena-plus": "balena-plus",
         "bluetooth-keyboard-emulator": "bluetooth-keyboard-emulator",
         "clan-core": "clan-core",
+        "disko": [
+          "clan-core",
+          "disko"
+        ],
         "dms": "dms",
         "home-manager": "home-manager",
         "nix-colors": "nix-colors",

@@ -23,23 +23,12 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/961ef274-cc7f-44cf-88fc-6140742f9212";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/F203-C680";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
-
-  swapDevices = [
-    { device = "/dev/disk/by-uuid/bcddfcc6-5946-4b9d-b288-904520de5ac0"; }
-  ];
+  # fileSystems."/", "/boot" and swapDevices deliberately removed: disko
+  # generates all three from hosts/fw12-disk.nix, and two definitions of the
+  # same mountpoint are an eval conflict. `nix run .#refresh-hardware-config`
+  # will put the scanned versions back -- delete them again (keeping the
+  # boot.initrd/kernelModules/npu parts, which disko has no opinion on) if
+  # you ever re-run it for this host.
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.npu.enable = true;

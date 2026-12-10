@@ -54,6 +54,14 @@
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware";
 
+    # Declarative disk partitioning, used by hosts/fw12-rack-headless-disk.nix
+    # so that host's SSD layout is reproducible rather than whatever a manual
+    # install happened to produce. clan-core already depends on disko (it is
+    # what `clan machines install` drives under the hood), so follow its copy
+    # rather than locking a second, possibly different revision -- same
+    # reasoning as sops-nix below.
+    disko.follows = "clan-core/disko";
+
     # Machine inventory + CLI (clan.lol) on top of this same nixosSystem
     # setup -- wraps nixosConfigurations below rather than replacing it.
     # `nix develop .#clan` exposes its CLI as `clan`.
@@ -161,6 +169,8 @@
               # 13th-gen-specific initrd module is dropped.
               (inputs.nixos-hardware + "/framework/12-inch/common")
               (inputs.nixos-hardware + "/common/cpu/intel")
+              inputs.disko.nixosModules.disko
+              ./hosts/fw12-disk.nix
               ./hosts/fw12.nix
               ./modules/common.nix
               home-manager.nixosModules.home-manager
@@ -236,6 +246,8 @@
             nixpkgs.hostPlatform = "x86_64-linux";
             imports = [
               nixos-hardware.nixosModules."framework-12-13th-gen-intel"
+              inputs.disko.nixosModules.disko
+              ./hosts/fw12-rack-headless-disk.nix
               ./hosts/fw12-rack-headless.nix
               ./modules/common.nix
               home-manager.nixosModules.home-manager
