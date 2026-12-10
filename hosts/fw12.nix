@@ -18,7 +18,7 @@
     ../modules/steam.nix
     ../modules/nzbget.nix
     ../modules/bambustudio.nix
-    ../modules/deskflow.nix
+    ../modules/keynomad/nixos-module.nix
     ../modules/local-nginx.nix
     ../modules/android-tools.nix
     ../modules/usbmuxd.nix
@@ -237,4 +237,10 @@
   ];
 
   programs.kdeconnect.enable = true;
+
+  # deskflow (client here, server on rt-dellpromax) on niri -- see
+  # modules/keynomad, which replaced modules/deskflow.nix: that only carried
+  # the RemoteDesktop half (client role), keynomad adds the InputCapture half
+  # too so either machine can take either role.
+  services.keynomad.enable = true;
 }

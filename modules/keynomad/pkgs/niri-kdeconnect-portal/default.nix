@@ -1,26 +1,30 @@
 # org.freedesktop.impl.portal.RemoteDesktop backend for niri.
 #
+# A deskflow/Synergy/Input Leap CLIENT on Wayland does not touch the
+# keyboard/mouse directly: it asks xdg-desktop-portal for a RemoteDesktop
+# session, gets an EIS socket back, and injects everything through libei.
 # niri implements Mutter's ScreenCast D-Bus API, so xdg-desktop-portal-gnome
 # can give it ScreenCast and Screenshot -- but it implements no
 # org.gnome.Mutter.RemoteDesktop, so xdpg never exports
-# org.freedesktop.impl.portal.RemoteDesktop at all. Anything that wants to
-# *inject* input (deskflow as a client, KDE Connect's remote input, rustdesk)
-# then dies the moment it asks the portal for a session:
+# org.freedesktop.impl.portal.RemoteDesktop at all, and the very first step
+# fails:
 #
-#   deskflow: ERROR: failed to initialize remote desktop session: CreateSession failed
+#   ERROR: failed to initialize remote desktop session: CreateSession failed
 #   xdg-desktop-portal: A backend call failed: No such interface
 #                       "org.freedesktop.impl.portal.RemoteDesktop"
 #
 # niri's own RemoteDesktop portal is still an unmerged PR (niri-wm/niri#1966,
-# tracking issue #390). This bridge fills the gap in userspace instead: it is a
-# standalone portal backend that answers CreateSession/SelectDevices/Start/
-# ConnectToEIS, runs a libeis server for the libei client on the other end, and
-# replays what it receives through the two input protocols niri *does* speak,
-# zwlr_virtual_pointer_manager_v1 and zwp_virtual_keyboard_manager_v1.
+# tracking issue #390). This bridge fills the gap in userspace instead: it is
+# a standalone portal backend that answers CreateSession/SelectDevices/Start/
+# ConnectToEIS, runs a libeis server for the libei client on the other end,
+# and replays what it receives through the two input protocols niri *does*
+# speak, zwlr_virtual_pointer_manager_v1 and zwp_virtual_keyboard_manager_v1.
 #
-# Despite the upstream name it is not KDE-Connect-specific; deskflow is a
-# first-class caller (see docs/deskflow.md in the source). Drop this package
-# the day niri ships the portal itself.
+# This is the half a deskflow CLIENT (receives input) needs. The mirror
+# image -- InputCapture, for a deskflow SERVER (sends input) -- is
+# ../niri-input-portal.
+#
+# Drop this package the day niri ships the portal itself.
 {
   lib,
   stdenv,
@@ -67,11 +71,11 @@ stdenv.mkDerivation {
     # The portal authorizes a caller either by its portal app id or, for a
     # native (non-flatpak) session where the app id is empty, by comparing
     # readlink("/proc/<pid>/exe") against /usr/bin/deskflow-core or this one
-    # exact path. Deskflow on NixOS is a makeBinaryWrapper, so the pid's exe
-    # is the *wrapped* binary, not bin/deskflow-core -- see src/portal_backend
-    # .cpp and src/security_policy.hpp. This is why the package depends on
-    # deskflow: it pins the authorized store path, so a deskflow update
-    # rebuilds the bridge with the new one instead of silently locking it out.
+    # exact path. deskflow on NixOS is a makeBinaryWrapper, so the pid's exe
+    # is the *wrapped* binary -- see src/portal_backend.cpp and
+    # src/security_policy.hpp. Depending on `deskflow` here pins that store
+    # path, so a deskflow update rebuilds this bridge with the new one
+    # instead of silently locking it out.
     (lib.cmakeFeature "NKCF_DESKFLOW_EXECUTABLE" "${deskflow}/bin/.deskflow-core-wrapped")
 
     # BUILD_TESTING is on by default via include(CTest), and the test targets
