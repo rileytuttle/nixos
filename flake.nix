@@ -88,6 +88,14 @@
       url = "github:AvengeMedia/DankMaterialShell/stable";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Account-sync daemon behind DMS's calendar/agenda widgets (Google,
+    # Microsoft, CalDAV, iCloud) -- see home/dank-calendar.nix. No plain
+    # `stable` branch like dms has above, just stable-2.0/stable-2.1; this
+    # tracks the newer one.
+    dankcalendar = {
+      url = "github:AvengeMedia/dankcalendar/stable-2.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # rt-dellpromax-24 only. DMS is Quickshell (Qt6/QML) from nix, so on a
     # foreign distro it links nix's libEGL and cannot see Ubuntu's GL driver.
     # See home/niri-generic-linux.nix. fw12 is NixOS and never touches this.
@@ -191,6 +199,7 @@
                       ./home/default.nix
                       ./home/niri.nix
                       ./home/dank-material-shell.nix
+                      ./home/dank-calendar.nix
                       ./home/claude-container.nix
                     ];
                   };
