@@ -6,8 +6,7 @@ grab (linux-dev) and what to do when none of them exist. This file is shared
 by every host, so it carries none of that -- it is defsrc/deflayer/defalias
 and nothing else. The defcfg is generated per-host by nix and prepended:
 
-  fw12 (NixOS)              modules/kanata.nix, via services.kanata.keyboards
-  rt-dellpromax-24 (Ubuntu) home/kanata-generic-linux.nix
+  fw12 (NixOS)   modules/kanata.nix, via services.kanata.keyboards
 
 That split is the whole point. This file used to pin
   linux-dev /dev/input/by-path/platform-i8042-serio-0-event-kbd

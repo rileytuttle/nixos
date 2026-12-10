@@ -1,7 +1,8 @@
 # Portable user environment: shell, git, editor config, CLI tools.
 #
-# MUST NOT assume NixOS. fw12, elitedesk and rt-dellpromax-24 (Ubuntu, nix as
-# a plain package manager) all import this file. So: nothing here may
+# MUST NOT assume NixOS. fw12 and elitedesk import this file, and so do
+# standalone home-manager configs in other repos (nix as a plain package
+# manager on a foreign distro). So: nothing here may
 # reference a NixOS module, and identity (home.username / homeDirectory /
 # stateVersion, and git's user.email) is deliberately left to the importing
 # host or profile rather than set here -- those differ per machine and would
@@ -29,8 +30,8 @@ in
     lfs.enable = true;
     settings = {
       # No user.email here on purpose -- see the header. The personal hosts
-      # get a global one from home/default.nix; rt-dellpromax-24 is a work
-      # machine and deliberately has none, so git refuses to commit until the
+      # get a global one from home/default.nix; a work machine importing this
+      # file can deliberately have none, so git refuses to commit until the
       # repo at hand has been given an identity with
       #   git config user.email <address>
       # That refusal is the feature: it is a prompt, not a papercut, and it
@@ -118,17 +119,16 @@ in
       calc = "nix run $HOME/nixos#calc";
       # One alias, either kind of host: `nixos-rebuild` only exists on a
       # NixOS system, so its presence on PATH is what picks the branch --
-      # real NixOS gets a system rebuild, a plain-home-manager host (fw12,
-      # elitedesk and rt-dellpromax-24 used to be Ubuntu like this) gets
+      # real NixOS gets a system rebuild, a plain-home-manager host (fw12
+      # and elitedesk used to be Ubuntu like this) gets
       # `home-manager switch` instead, using the `user@host` attribute name
       # home-manager's own flake template uses (there's no NixOS
       # nixosConfigurations.<host> to collide with here).
       #
       # mkDefault because the flake path assumes the config lives at
-      # ~/nixos: a host whose NixOS flake lives elsewhere (rt-dellpromax is
-      # real NixOS now, but its flake is `~/havoc-nix-dotfiles`, a separate
-      # repo -- see that repo's home/rebuild-alias.nix) overrides this whole
-      # string with its own. A plain second definition of the same key would
+      # ~/nixos: a host whose flake lives in a different repo overrides this
+      # whole string with its own, in that repo. A plain second definition of
+      # the same key would
       # conflict instead of overriding.
       rebuild = lib.mkDefault ''
         if command -v nixos-rebuild >/dev/null 2>&1; then

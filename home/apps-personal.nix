@@ -33,9 +33,10 @@ in
     # is single-threaded either way: neither build links TBB, so the win is
     # the algorithm, not cores.
     #
-    # rt-dellpromax-24 reaches the same package through its own wrapper
-    # (nixGL for Ubuntu's GL driver, plus an xdg.desktopEntries block). No
-    # wrapper needed on NixOS, and the nightly ships its own .desktop.
+    # No GL wrapper needed on NixOS, and the nightly ships its own
+    # .desktop. On a foreign distro the same package needs nixGL for the
+    # host's GL driver -- that wrapper belongs in the repo that owns such a
+    # host, not here.
     openscad-unstable
     rpi-imager
     signal-desktop
@@ -46,9 +47,9 @@ in
     xournalpp
   ];
 
-  # Pin the slack:// URI scheme to the Slack desktop app -- see the matching
-  # comment in hosts/rt-dellpromax.nix for why this is an activation script
-  # and NOT xdg.mimeApps.enable. That option symlinks ~/.config/mimeapps.list
+  # Pin the slack:// URI scheme to the Slack desktop app. This is an
+  # activation script and NOT xdg.mimeApps.enable: that option symlinks
+  # ~/.config/mimeapps.list
   # into the read-only nix store; Slack rewrites that file itself on every
   # launch to re-register as a handler, that rewrite then fails with
   # "Read-only file system", and Slack hangs on "Launching..." forever instead

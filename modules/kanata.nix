@@ -4,8 +4,8 @@
   # Base kanata service: layout + device selection, usable on any host with
   # this i8042 keyboard path. fw12's lid-triggered pause/resume lives
   # separately in modules/kanata-tablet-watcher.nix -- import that alongside
-  # this one only on convertibles. rt-dellpromax (via havoc-nix-dotfiles)
-  # imports this file alone.
+  # this one only on convertibles; a non-convertible imports this file
+  # alone.
 
   environment.systemPackages = [
     pkgs.kanata # for `kanata --list`, to see what is grabbable
@@ -21,8 +21,8 @@
         # one wholesale -- so `devices` was never consulted and the real pin
         # was a `linux-dev` line buried in the shared layout file. Now the
         # layout carries no defcfg and this list is what actually selects the
-        # device. Confirmed via /proc/bus/input/devices on both fw12 and
-        # rt-dellpromax that this path is their builtin keyboard.
+        # device. Confirmed via /proc/bus/input/devices that this path is
+        # the builtin keyboard on the hosts using it.
         devices = [
           "/dev/input/by-path/platform-i8042-serio-0-event-kbd"
         ];

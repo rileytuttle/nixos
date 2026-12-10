@@ -19,8 +19,8 @@ let
   cfg = config.programs.claude-container;
 
   # Pin the container's nixpkgs to the same rev the host is built from, when
-  # the flake passed its inputs in (fw12 and rt-dellpromax-24 both do, via
-  # extraSpecialArgs). Standalone home-manager without `inputs` falls back to
+  # the flake passed its inputs in (fw12 does, via extraSpecialArgs).
+  # Standalone home-manager without `inputs` falls back to
   # tracking nixos-unstable, which the package handles.
   nixpkgsRev = args.inputs.nixpkgs.rev or null;
 
@@ -205,8 +205,8 @@ in
 
         They install as one-line scripts on PATH, not as
         programs.bash.shellAliases, so that they work on a host whose .bashrc
-        home-manager does not own -- rt-dellpromax-24 uses Ubuntu's own (see
-        the note in home/balena.nix). They cannot go in ~/.bash_aliases
+        home-manager does not own -- a foreign distro's own .bashrc, say
+        (see the note in home/balena.nix). They cannot go in ~/.bash_aliases
         either: home/balena.nix already claims that file, and two modules
         writing one home.file target is an eval error.
       '';

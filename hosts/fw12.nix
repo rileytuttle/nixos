@@ -100,7 +100,7 @@
   boot.resumeDevice = "/dev/disk/by-uuid/bcddfcc6-5946-4b9d-b288-904520de5ac0";
 
   # DMS power-menu actions. The idle/lock/suspend timeouts themselves live
-  # in home/dank-material-shell.nix (shared with rt-dellpromax) -- this is
+  # in home/dank-material-shell.nix (shared with other DMS hosts) -- this is
   # just the fw12-specific override that routes suspend/hibernate through
   # smart-sleep instead of DMS's own systemctl calls.
   #
@@ -193,10 +193,10 @@
     "dialout"
   ];
 
-  # Lets rt-dellpromax (the work laptop, a separate flake/repo) ssh in as
-  # rileytuttle with no password and no ssh-copy-id -- its public key is not
-  # a secret, so it's just declared here instead of going through
-  # sops-nix/clan vars like the github deploy key above does.
+  # Lets the work laptop (a separate flake/repo) ssh in as rileytuttle with
+  # no password and no ssh-copy-id -- a public key is not a secret, so it's
+  # just declared here instead of going through sops-nix/clan vars like the
+  # github deploy key above does.
   users.users.rileytuttle.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID1lIP9RTF157uUhWcJesJqetY3DU14S+INaSgQWcxk8 riley.tuttle@havocai.com"
   ];
@@ -238,9 +238,9 @@
 
   programs.kdeconnect.enable = true;
 
-  # deskflow (client here, server on rt-dellpromax) on niri -- see
-  # modules/keynomad, which replaced modules/deskflow.nix: that only carried
-  # the RemoteDesktop half (client role), keynomad adds the InputCapture half
-  # too so either machine can take either role.
+  # deskflow on niri -- see modules/keynomad, which replaced
+  # modules/deskflow.nix: that only carried the RemoteDesktop half (client
+  # role), keynomad adds the InputCapture half too, so this host can take
+  # either role without a config change when the keyboard moves.
   services.keynomad.enable = true;
 }

@@ -96,26 +96,20 @@
       url = "github:AvengeMedia/dankcalendar/stable-2.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # rt-dellpromax-24 only. DMS is Quickshell (Qt6/QML) from nix, so on a
-    # foreign distro it links nix's libEGL and cannot see Ubuntu's GL driver.
-    # See home/niri-generic-linux.nix. fw12 is NixOS and never touches this.
-    nixgl = {
-      url = "github:nix-community/nixGL";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # rt-dellpromax-24 only -- see home/balena.nix. The balena CLI wrapper used
-    # to live in this repo, but colleagues need it on machines that have
-    # nothing to do with this config, so it is its own flake now and this is
-    # the only copy. `nix flake update balena-plus` after changing it there.
+    # Only reached through home/balena.nix, which no host here imports -- it
+    # is carried for the flakes that import this repo's home modules by path.
+    # The balena CLI wrapper used to live in this repo, but colleagues need it
+    # on machines that have nothing to do with this config, so it is its own
+    # flake now and this is the only copy. `nix flake update balena-plus`
+    # after changing it there.
     balena-plus = {
       url = "github:rileytuttle-havoc/balena-plus";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # fw12 (NixOS module) and rt-dellpromax-24 (home-manager module). Used to
-    # live here as modules/bt-kb-emulator, a path: flake waiting to be split
-    # out; it is its own repo now, the way balena-plus already was. The
+    # Used by fw12 (NixOS module); it also ships a home-manager module. Used
+    # to live here as modules/bt-kb-emulator, a path: flake waiting to be
+    # split out; it is its own repo now, the way balena-plus already was. The
     # programs and the systemd unit are still called bt-kb-*.
     # `nix flake update bluetooth-keyboard-emulator` after changing it there.
     bluetooth-keyboard-emulator = {
@@ -440,7 +434,6 @@
         fw12 = self.nixosConfigurations.fw12.config.system.build.toplevel;
         elitedesk = self.nixosConfigurations.elitedesk.config.system.build.toplevel;
         fw12-rack-headless = self.nixosConfigurations.fw12-rack-headless.config.system.build.toplevel;
-        rt-dellpromax-24 = self.homeConfigurations.rt-dellpromax-24.activationPackage;
 
         # The bash/jq logic in pkgs/claude-container -- see tests.sh for why
         # it is hand-duplicated there rather than sourcing claude-container.sh

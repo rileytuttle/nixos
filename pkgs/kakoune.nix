@@ -1,7 +1,7 @@
 # Kakoune plus every program the kakrc shells out to, as a plain package so
 # both kinds of host can install it: the NixOS hosts through
-# environment.systemPackages (modules/kakoune.nix), rt-dellpromax-24 --
-# standalone home-manager on Ubuntu -- through home.packages. See
+# environment.systemPackages (modules/kakoune.nix), a standalone
+# home-manager config through home.packages. See
 # modules/kakoune.nix for why the editor comes from inputs.nixpkgs-kakoune.
 #
 # No plugins: fzf pickers, sudo saving and the OpenSCAD filetype are all
@@ -13,9 +13,9 @@ let
   kakounePkgs = inputs.nixpkgs-kakoune.legacyPackages.${pkgs.stdenv.hostPlatform.system};
   kakoune = kakounePkgs.kakoune;
 
-  # Put on kak's PATH rather than installed per host, because rt-dellpromax-24
-  # doesn't take home/core.nix and so had none of them -- the fzf pickers
-  # failed there with nothing on screen to say why.
+  # Put on kak's PATH rather than installed per host, because a config that
+  # doesn't take home/core.nix has none of them -- the fzf pickers fail
+  # there with nothing on screen to say why.
   runtimeDeps = with kakounePkgs; [
     # Used by the kakrc directly
     fzf # the <c-p> pickers and fzf grep

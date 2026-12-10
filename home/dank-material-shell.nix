@@ -1,7 +1,7 @@
 # Opt-in home-manager module (wired in flake.nix, not home/default.nix).
-# Used by fw12 and (via ~/havoc-nix-dotfiles importing this file by path)
-# rt-dellpromax. Separate from home/niri.nix so DMS itself can be turned off
-# independently of the niri session, in case it doesn't work out.
+# Used by fw12, and by other repos' configs importing this file by path.
+# Separate from home/niri.nix so DMS itself can be turned off independently
+# of the niri session, in case it doesn't work out.
 #
 # Needs `inputs` in scope — on standalone home-manager configs that means
 # passing extraSpecialArgs = { inherit inputs; } to homeManagerConfiguration.
@@ -30,9 +30,9 @@
       # -> Power & Sleep -> Idle Settings). *MonitorTimeout just blanks the
       # screen (DPMS off) without sleeping anything; *SuspendTimeout is the
       # one that actually suspends. Common to every DMS host so it doesn't
-      # drift between fw12 and rt-dellpromax -- override individual keys
-      # per-host (e.g. fw12.nix's customPowerAction* for smart-sleep) rather
-      # than copying this whole block.
+      # drift between them -- override individual keys per-host (e.g.
+      # fw12.nix's customPowerAction* for smart-sleep) rather than copying
+      # this whole block.
       #
       # On AC: go dark after a while, but never suspend on our own -- these
       # machines are generally docked or plugged in and fine left running.

@@ -17,8 +17,8 @@
 # from kakoune-lsp. No plug.kak, no `git clone` at editor startup, nothing
 # living in ~/.config/kak/plugins.
 #
-# The package itself lives in pkgs/kakoune.nix so rt-dellpromax-24 (standalone
-# home-manager, no NixOS modules) installs the identical build.
+# The package itself lives in pkgs/kakoune.nix so a standalone home-manager
+# config (no NixOS modules) installs the identical build.
 { pkgs, inputs, ... }:
 
 {

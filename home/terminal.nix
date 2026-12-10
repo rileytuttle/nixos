@@ -15,8 +15,9 @@
 # taking only core.nix has no use for it) and, separately, by home/niri.nix:
 # niri's Mod+T depends on `terminal` existing, so the niri module declares
 # that dependency itself rather than assuming the host also took
-# home/default.nix -- rt-dellpromax-24 doesn't. Importing the same module
-# from two places is a no-op in nix; the second import dedupes by path.
+# home/default.nix, which a niri-only config need not. Importing the same
+# module from two places is a no-op in nix; the second import dedupes by
+# path.
 { pkgs, ... }:
 
 let

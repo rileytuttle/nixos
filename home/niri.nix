@@ -1,8 +1,8 @@
 # Opt-in home-manager module (wired in flake.nix, not home/default.nix).
-# Used by fw12 (as a NixOS home-manager user) and rt-dellpromax-24 (as a
-# standalone home-manager config on Ubuntu) — keep it host-agnostic; it
-# must not assume NixOS. Host-specific settings go in local.kdl instead
-# (see home/niri-generic-linux.nix for how the Dell supplies its own).
+# Used by fw12 (as a NixOS home-manager user) and by standalone
+# home-manager configs in other repos that import this file by path — keep
+# it host-agnostic; it must not assume NixOS. Host-specific settings go in
+# the unmanaged local.kdl instead (see the bottom of niri-config.kdl).
 #
 # Delivers niri-config.kdl (this repo's copy, based on niri's stock default
 # config plus the DMS spawn/keybinds below). Kept as its own file, separate
@@ -16,7 +16,7 @@
 {
   # The Mod+T bind and the kakoune notepad toggle both spawn `terminal`, so
   # this module brings it along instead of assuming the host also took
-  # home/default.nix. rt-dellpromax-24 takes niri without it.
+  # home/default.nix -- a config can take niri without it.
   imports = [ ./terminal.nix ];
 
   # playerctl backs config.kdl's XF86AudioPlay/Next/Prev/Stop binds below.
