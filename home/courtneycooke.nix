@@ -2,8 +2,8 @@
 # and the usual everyday files.
 #
 # Deliberately does NOT import home/core.nix or home/apps-personal.nix.
-# core.nix carries Riley's identity (git user.name, the keychain/ssh-agent
-# line, the kakrc) and a developer toolchain this account has no use for, and
+# core.nix carries Riley's identity (git user.name, the kakrc) and a
+# developer toolchain this account has no use for, and
 # apps-personal.nix pulls in a 3D slicer and the rest of it. The desktop here
 # is Plasma 6 from modules/kde.nix, which already supplies the file manager,
 # PDF viewer, image viewer, archive tool and screenshot tool -- so this file

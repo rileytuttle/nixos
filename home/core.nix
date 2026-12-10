@@ -90,7 +90,6 @@ in
     glow
     iw
     jq
-    keychain
     opencode
     python3
     qrencode
@@ -172,7 +171,20 @@ in
       bind "set completion-map-case on"
       # makes it so only single tab press will bring up completion options
       bind "set show-all-if-ambiguous on"
-      eval $(keychain --eval --quiet ~/.ssh/id_ed25519)
+
+      # No ssh-agent/keychain line here on purpose. keychain used to run
+      # right here, which meant every new terminal asked for the
+      # ~/.ssh/id_ed25519 passphrase before doing anything with ssh at all --
+      # and worse, the ssh-agent it started belonged to the terminal that
+      # spawned it (gnome-terminal puts each shell in its own transient
+      # vte-spawn-*.scope), so closing the last terminal window killed the
+      # agent and the cache with it. Keys are now added on first real use by
+      # AddKeysToAgent (home/default.nix) to the agent the desktop session
+      # already runs for the whole login session -- gcr-ssh-agent.service,
+      # $SSH_AUTH_SOCK=/run/user/$UID/gcr/ssh. One prompt per boot, at the
+      # moment ssh is actually used. On a machine with no session agent,
+      # `echo $SSH_AUTH_SOCK` comes back empty and there is nothing to cache
+      # into; services.ssh-agent.enable in that host's profile is the fix.
     '';
 
     # runs only in login shells (equivalent of .bash_profile)

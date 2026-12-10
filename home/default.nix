@@ -31,6 +31,20 @@
   # rebuild after adding this.
   programs.ssh = {
     enable = true;
+
+    # Add a key to the running agent the first time ssh actually uses it,
+    # instead of up front in every shell (which is what the keychain line
+    # removed from home/core.nix was doing). The agent is the desktop
+    # session's own gcr-ssh-agent.service, so one passphrase prompt per boot
+    # covers every terminal and GUI app until logout.
+    #
+    # extraOptionOverrides rather than settings."*": home-manager's
+    # enableDefaultConfig already writes a `Host *` block containing
+    # AddKeysToAgent no, and ssh takes the *first* value it obtains for an
+    # option, so a second `Host *` later in the file would lose. Overrides are
+    # written above every block, where they win.
+    extraOptionOverrides.AddKeysToAgent = "yes";
+
     settings."github.com" = {
       IdentityFile = githubSshKeyPath;
       IdentitiesOnly = true;
