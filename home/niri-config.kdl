@@ -686,6 +686,21 @@ binds {
 
     // Toggle the on-screen keyboard (wvkbd is installed by home/niri.nix).
     Ctrl+Escape { spawn-sh "pkill wvkbd-mobintl || wvkbd-mobintl"; }
+
+    // keynomad's escape hatch, and the one step modules/keynomad can't do
+    // itself. While a deskflow InputCapture is active the keyboard is grabbed
+    // and the pointer locked, so nothing inside the portal backend can free
+    // it -- only niri can, because it resolves its own binds before clients
+    // see the keys. allow-inhibiting=false keeps that true even while an
+    // application holds a shortcuts inhibitor.
+    //
+    // niri-input-portal is on PATH from modules/keynomad's packages (NixOS:
+    // xdg.portal.extraPortals, which land in environment.systemPackages;
+    // standalone home-manager: home.packages). Harmless on a host without
+    // keynomad -- the spawn just fails.
+    Mod+Shift+Escape allow-inhibiting=false {
+        spawn "niri-input-portal" "--release";
+    }
 }
 
 // Unmanaged local overrides/experiments, not tracked by home-manager.

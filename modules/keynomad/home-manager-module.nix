@@ -96,18 +96,27 @@ in
     portalSetup # `keynomad-portal-host-setup` / `--check`
   ];
 
-  # D-Bus activated (Type=dbus + BusName, with SystemdService= in each
-  # package's D-Bus service file), so neither is ever `enable`d -- enabling
-  # would start a portal backend in every session, GNOME included. Routing is
-  # per-desktop (niri-portals.conf below), so xdg-desktop-portal starts
-  # whichever one a CreateSession actually needs and it exits with the
-  # session.
+  # Both are Type=dbus + BusName, with SystemdService= in each package's D-Bus
+  # service file, so xdg-desktop-portal can activate them on demand -- but
+  # on-demand is too late. It reads each backend's capability property once, at
+  # its own startup, over a proxy created with DO_NOT_AUTO_START: a backend
+  # that is only activatable answers 0, that answer is cached for the session,
+  # and nothing ever corrects it. You get an interface that exists and refuses
+  # everything (SupportedCapabilities u 0 / AvailableDeviceTypes u 2, against
+  # u 3 / u 3 asking the backends directly), which deskflow reports as the
+  # same "CreateSession failed" as no backend at all.
+  #
+  # Hence WantedBy=niri.service: they come up with the compositor, ordered
+  # before xdg-desktop-portal. Deliberately NOT graphical-session.target --
+  # that is what would start a niri portal backend in a GNOME session on the
+  # same machine. Routing stays per-desktop (niri-portals.conf below).
   systemd.user.services.niri-input-portal = {
     Unit = {
       Description = "InputCapture portal backend for niri";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      Before = [ "xdg-desktop-portal.service" ];
     };
     Service = {
       Type = "dbus";
@@ -117,6 +126,7 @@ in
       RestartSec = 1;
       Slice = "session.slice";
     };
+    Install.WantedBy = [ "niri.service" ];
   };
 
   systemd.user.services.niri-kdeconnect-portal = {
@@ -125,6 +135,7 @@ in
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       ConditionEnvironment = "WAYLAND_DISPLAY";
+      Before = [ "xdg-desktop-portal.service" ];
     };
     Service = {
       Type = "dbus";
@@ -134,6 +145,7 @@ in
       RestartSec = 1;
       Slice = "session.slice";
     };
+    Install.WantedBy = [ "niri.service" ];
   };
 
   # xdg-desktop-portal looks for "<XDG_CURRENT_DESKTOP>-portals.conf"
