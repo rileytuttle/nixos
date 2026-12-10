@@ -149,6 +149,22 @@ for this bridge. The backend advertises a relative pointer device and an
 absolute one; deskflow routes buttons and scroll through the relative device
 regardless, so that is the device that has to be the one it is emulating on.
 
+## Open: the session only survives one crossing
+
+Not solved. With everything above right, a deskflow client receives input --
+once. After the first handover the RemoteDesktop session is gone and deskflow
+has to be restarted to get another one; nothing re-creates it on its own.
+That is why fw12 has `services.keynomad.enable = false` for now (see the
+comment in hosts/fw12.nix).
+
+Where to pick it up: the backend never pauses a device, so the session is
+being torn down rather than suspended. Worth checking first whether the EIS
+connection is dropped after the first `stop_emulating` (the backend handles
+`EIS_EVENT_DEVICE_STOP_EMULATING` and `EIS_EVENT_CLIENT_DISCONNECT`), and
+whether deskflow is expected to re-`Start` the portal session itself on the
+next screen entry or is relying on one that it assumes stays open. Upstream
+is a single commit with no issue tracker to check against.
+
 ## Packages
 
 - `niri-input-portal` -- `InputCapture` + `Clipboard`, from

@@ -242,5 +242,18 @@
   # modules/deskflow.nix: that only carried the RemoteDesktop half (client
   # role), keynomad adds the InputCapture half too, so this host can take
   # either role without a config change when the keyboard moves.
-  services.keynomad.enable = true;
+  #
+  # Parked (2026-12-10), not abandoned. Everything on the portal side is
+  # fixed and the client does receive input now, but only for one crossing:
+  # after the first handover the session is gone and deskflow has to be
+  # restarted to get another one, which is more friction than sharing a
+  # keyboard is worth. The module and its findings are kept intact --
+  # flipping this back to true is the whole re-enable, and
+  # modules/keynomad/README.md has the open symptom written down.
+  #
+  # Note this also drops pkgs.deskflow from the system (installDeskflow
+  # defaults true but only applies when enabled). Add `deskflow` to
+  # environment.systemPackages above if the binary is wanted without the
+  # portal bridges.
+  services.keynomad.enable = false;
 }
