@@ -17,6 +17,26 @@
 
   networking.hostName = "fw12-rack-headless";
 
+  # `clan machines update` runs several separate sudo calls on this host
+  # (copy the closure, set the profile, switch-to-configuration, ...), and
+  # sudo's credential cache doesn't carry over between them -- each one is
+  # its own ssh session -- so a password-required wheel account means
+  # typing the password repeatedly per deploy. Scoped to rileytuttle only
+  # (the deploy user), not the whole wheel group: reaching this host at all
+  # already requires rileytuttle's SSH key, so this doesn't lower the bar
+  # much, and it's the only account that ever deploys here.
+  security.sudo.extraRules = [
+    {
+      users = [ "rileytuttle" ];
+      commands = [
+        {
+          command = "ALL";
+          options = [ "NOPASSWD" ];
+        }
+      ];
+    }
+  ];
+
   # rileytuttle's GitHub SSH deploy key, generated and deployed through
   # clan's vars system -- see hosts/fw12.nix for the full explanation.
   # This host never got a key under the old sops-nix flow, so this is
