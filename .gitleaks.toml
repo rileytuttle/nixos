@@ -1,0 +1,18 @@
+title = "nixos gitleaks config"
+
+# Start from gitleaks' built-in rule set (AWS keys, generic high-entropy
+# secrets, private key headers, etc.) rather than redefining it.
+[extend]
+useDefault = true
+
+[allowlist]
+description = '''
+sops-managed secrets files (secrets/fw12.yaml, secrets/elitedesk.yaml, etc)
+are ciphertext, not plaintext -- their base64 blobs trip the generic
+high-entropy rules as false positives. .githooks/pre-commit's own check
+verifies these are actually sops-encrypted instead; that's the real guard
+for this path, not gitleaks.
+'''
+paths = [
+  '''^secrets/.*\.ya?ml$''',
+]

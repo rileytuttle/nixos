@@ -6,6 +6,22 @@
 #   git config core.hooksPath .githooks
 #
 # (not done for you -- this script can't set your git config itself).
+#
+# Also blocks commits that would introduce plaintext secrets. Two layers:
+#
+#   1. sops files: anything staged under secrets/ (secrets/fw12.yaml,
+#      secrets/elitedesk.yaml, etc -- see .sops.yaml's path_regex entries)
+#      must actually be sops-encrypted (a `sops:` metadata block plus ENC[
+#      ciphertext), not plaintext. Catches a bad `sops -d -i` left
+#      uncommitted, a secrets file created without ever running it
+#      through sops, or a merge that un-encrypted one. sops/*/key.json
+#      files are excluded -- those are public age keys, not secrets.
+#   2. everything else: gitleaks over the staged diff, for stray API keys,
+#      tokens, and private-key material anywhere in the tree. Its config
+#      (.gitleaks.toml) allowlists secrets/*.yaml, since those are
+#      ciphertext already and covered by layer 1 instead -- gitleaks'
+#      generic high-entropy rules would otherwise flag sops's own base64
+#      blobs as false positives.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -14,6 +30,54 @@ status=0
 staged() {
     git diff --cached --name-only --diff-filter=ACMR -- "$@"
 }
+
+# --- secrets layer 1: sops files must be encrypted ----------------------
+
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    if ! git show ":$f" | grep -q '^sops:' || ! git show ":$f" | grep -q 'ENC\['; then
+        echo "pre-commit: '$f' looks like a sops secrets file but isn't sops-encrypted (no 'sops:' block / ENC[ found)." >&2
+        echo "  Encrypt it first: sops -e -i $f" >&2
+        status=1
+    fi
+done < <(staged | grep -E '^secrets/.*\.ya?ml$' || true)
+
+# --- secrets layer 2: gitleaks over the staged diff ----------------------
+
+gitleaks_cmd=()
+if command -v gitleaks >/dev/null 2>&1; then
+    gitleaks_cmd=(gitleaks)
+elif command -v nix >/dev/null 2>&1; then
+    gitleaks_cmd=(nix run "nixpkgs#gitleaks" --)
+fi
+
+if [ "${#gitleaks_cmd[@]}" -gt 0 ]; then
+    if ! "${gitleaks_cmd[@]}" protect --staged --no-banner --redact \
+        --config "$(git rev-parse --show-toplevel)/.gitleaks.toml"; then
+        status=1
+    fi
+else
+    echo "pre-commit: gitleaks not found on PATH and no 'nix' to fetch it -- skipping the general secret scan (sops-file check above still ran)." >&2
+fi
+
+# --- secrets belt-and-suspenders: obvious unencrypted private key material
+# Runs regardless of gitleaks' availability.
+
+key_pattern='-----BEGIN (RSA|OPENSSH|EC|DSA|PGP|ENCRYPTED) PRIVATE KEY-----|AGE-SECRET-KEY-1'
+while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    # Skip this hook's own tooling -- the pattern above is, unavoidably, the
+    # thing that would match itself as a false positive. gitleaks (layer 2)
+    # already scans these files fine; this is only a fallback for when it's
+    # unavailable.
+    case "$f" in
+    .githooks/* | .gitleaks.toml) continue ;;
+    esac
+    if git show ":$f" 2>/dev/null | grep -qE -- "$key_pattern"; then
+        echo "pre-commit: '$f' contains what looks like an unencrypted private key." >&2
+        status=1
+    fi
+done < <(staged)
 
 mapfile -t nix_files < <(staged '*.nix')
 mapfile -t sh_files < <(staged '*.sh')
