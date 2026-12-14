@@ -60,6 +60,23 @@
     meta.description = "Discard all tracked changes on the current branch";
   };
 
+  # Interactive python REPL with math and numpy preloaded. numpy isn't a
+  # system package anywhere else in this config, so it's declared here via
+  # python3.withPackages rather than added to home.packages -- the `calc`
+  # shell alias (home/core.nix) runs this through `nix run`, so the
+  # dependency only has to exist in the nix store, never on a profile.
+  calc = pkgs.writeShellApplication {
+    name = "calc";
+    runtimeInputs = [ (pkgs.python3.withPackages (ps: [ ps.numpy ])) ];
+    # exec, not a plain call -- set -e from writeShellApplication would
+    # otherwise treat the REPL's own nonzero exit (e.g. Ctrl-D after an
+    # error) as a script failure.
+    text = ''
+      exec python3 -i -c "from math import *; import numpy as np"
+    '';
+    meta.description = "Interactive python calculator REPL with math and numpy preloaded";
+  };
+
   # Unpacks a nested comic release (zip -> split RAR4 -> PDF/CBR/CBZ/images)
   # into a .cbz. Pure stdlib by design -- no unrar or poppler -- so there are
   # no libraries to declare.

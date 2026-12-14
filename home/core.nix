@@ -112,7 +112,10 @@ in
     # shell aliases
     shellAliases = {
       gst = "git status";
-      calc = "python3 -i -c \"from math import *; import numpy as np\"";
+      # numpy isn't installed as a package anywhere -- `nix run` builds the
+      # calc app on demand (pkgs/scripts.nix), where its dependency on numpy
+      # is actually declared, instead of needing it on every profile.
+      calc = "nix run $HOME/nixos#calc";
       # One alias, either kind of host: `nixos-rebuild` only exists on a
       # NixOS system, so its presence on PATH is what picks the branch --
       # real NixOS gets a system rebuild, a plain-home-manager host (fw12,
