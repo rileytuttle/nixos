@@ -20,6 +20,16 @@
   imports = [ ./terminal.nix ];
 
   # playerctl backs config.kdl's XF86AudioPlay/Next/Prev/Stop binds below.
-  home.packages = with pkgs; [ wvkbd playerctl ];
+  # jq backs niri-quadrant.sh (parses `niri msg -j` output for the Mod+4
+  # bind) -- declared here rather than assumed from elsewhere, since this
+  # module has to stand on its own per the file header above.
+  home.packages = with pkgs; [ wvkbd playerctl jq ];
   xdg.configFile."niri/config.kdl".source = ./niri-config.kdl;
+
+  # Backs the Mod+4 bind: sends the focused window to a floating "pip" grid
+  # workspace (created on demand) and arranges it there in a 2x2 grid.
+  home.file.".local/bin/niri-quadrant.sh" = {
+    text = builtins.readFile ./niri-quadrant.sh;
+    executable = true;
+  };
 }
