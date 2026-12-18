@@ -25,6 +25,18 @@ in
     bitwardenPkgs.bitwarden-desktop
     discord
     firefox
+    # GNOME Disks (the binary is `gnome-disks`), so formatting a USB stick is
+    # a dialog rather than a hand-rolled wipefs/sfdisk/mkfs.vfat sequence.
+    #
+    # This works on fw12 today only because Plasma 6 switches on
+    # services.udisks2.enable for us (nixpkgs plasma6.nix). The app is a pure
+    # udisks2 D-Bus front-end -- without that daemon it opens to an empty
+    # window and can see no devices at all. There is no home-manager option
+    # for udisks2 since it is a system service, which is why nothing here
+    # declares the dependency. So: if niri ever fully displaces Plasma on
+    # this host, modules/niri.nix has to pick up `services.udisks2.enable`
+    # explicitly or this silently stops working.
+    gnome-disk-utility
     # Nightly, not the 2021.01 release `openscad` points at. 2021.01 renders
     # with CGAL; the nightly defaults to the Manifold backend, which is the
     # whole reason for being here -- on keysmart-clone.scad, F6 goes from
