@@ -166,9 +166,10 @@ in
       # bind down arrow to search history by partial command
       bind '"\e[B": history-search-forward'
 
-      # Shell functions (gb/gbd/gco via fzf-tmux) and completions. Sourced by
-      # store path, so they need no checkout on disk to exist.
+      # Shell functions (gb/gbd/gco via fzf-tmux, sshreset) and completions.
+      # Sourced by store path, so they need no checkout on disk to exist.
       source ${./git-scripts.sh}
+      source ${./ssh-scripts.sh}
       source ${./auto-completes.sh}
       alias gst="git status"
 
