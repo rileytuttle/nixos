@@ -58,6 +58,25 @@
   claudeAccess.generateKey = true;
   claudeAccess.authorizeFrom = [ "fw12" ];
 
+  # This host runs behind a Mullvad exit node, and tailscaled's exit-node
+  # routing captures *every* destination, 192.168.1.0/24 included: it
+  # installs `ip rule` priority 5270 -> table 52, which sits above `main`,
+  # and table 52 has no throw route for the local subnet unless LAN access
+  # is allowed. The failure mode is confusing rather than obvious -- ARP
+  # still resolves (L2 needs no routing lookup), so the host looks present
+  # on the network, but every reply to a LAN peer is routed into the tunnel
+  # and dropped at the exit: ping and ssh to 192.168.1.43 (or to
+  # fw12-rack-headless.local) time out, this host cannot reach even its own
+  # default gateway, and only tailscale0 traffic -- `tailscale ssh`, the
+  # MagicDNS name -- keeps working.
+  #
+  # Declared here rather than left to a one-off `tailscale set`: the
+  # tailscaled-set unit re-applies these flags on every tailscaled start,
+  # so this cannot drift back off. The flag is only meaningful while an
+  # exit node is selected, which stays runtime state (nothing in this repo
+  # picks the exit node).
+  services.tailscale.extraSetFlags = [ "--exit-node-allow-lan-access" ];
+
   # `clan machines update` runs several separate sudo calls on this host
   # (copy the closure, set the profile, switch-to-configuration, ...), and
   # sudo's credential cache doesn't carry over between them -- each one is
