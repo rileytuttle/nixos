@@ -84,6 +84,31 @@
   # from the generated hardware config, not from here.
   hardware.intelgpu.driver = "xe";
 
+  # Track the newest kernel rather than the 6.18 series nixpkgs defaults to,
+  # for the xe resume path on this board. Resuming from s2idle wedges the
+  # machine outright every week or two: the journal's last line is
+  # `PM: suspend entry (s2idle)` with no matching `PM: suspend exit` (8 of
+  # the last 20 boots), so the resume never gets far enough to log a line and
+  # only a hard reset recovers it. The panel lights up on a garbage
+  # framebuffer -- solid maroon -- which puts it in the display engine: it
+  # came back, the GPU did not. That is consistent with a hang in xe's
+  # resume callback blocking the rest of dpm_resume, and nothing else on
+  # this board is a plausible candidate.
+  #
+  # Staying on the default would not help: it is 6.18.x, the same series
+  # that is wedging, and the patch bumps inside it carry no xe display work.
+  # Note this also means a kernel regression arrives as a routine
+  # `nix flake update` -- roll back by generation and pin a version here if
+  # that happens.
+  #
+  # Unrelated to the hang but worth recording while chasing it: this board
+  # never reaches S0ix at all. Every residency line from
+  # modules/smart-sleep.nix reads last_hw_sleep=0, including a 46-hour
+  # sleep, so "suspended" is really just screen-off with the CPU idling.
+  # That is a separate problem (see the s0ix-residency unit) and bumping
+  # the kernel is not expected to fix it.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
   # Suspend first, then hibernate to disk once the battery is actually at
   # risk. There is no choice to make about *which* suspend: this mainboard
   # has no S3 at all -- /sys/power/mem_sleep offers only s2idle, and
