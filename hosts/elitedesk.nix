@@ -14,10 +14,15 @@
     ../modules/mergerfs.nix
     ../modules/jellyfin-server.nix
     ../modules/remote-backup.nix
+    ../modules/claude-access.nix
     inputs.sops-nix.nixosModules.sops
   ];
 
   networking.hostName = "elitedesk"; # whatever you want
+
+  # Claude on fw12 may ssh in, as the unprivileged claude-agent account
+  # rather than rileytuttle. Remove this line and rebuild to revoke.
+  claudeAccess.authorizeFrom = [ "fw12" ];
 
   # rileytuttle's GitHub SSH deploy key, generated and deployed through
   # clan's vars system -- see hosts/fw12.nix for the full explanation.

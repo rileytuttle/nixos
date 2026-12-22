@@ -24,6 +24,7 @@
     ../modules/usbmuxd.nix
     ../modules/niri.nix
     ../modules/smart-sleep.nix
+    ../modules/claude-access.nix
     ../modules/docker.nix
     ../modules/kicad.nix
     ../modules/tdarr-node.nix
@@ -52,6 +53,12 @@
   # WiFi is handled by NetworkManager (already enabled in common.nix)
   # but laptops often need firmware
   hardware.enableRedistributableFirmware = true;
+
+  # This laptop is where Claude Code actually runs, so it holds the agent's
+  # private key; nothing sshes *into* it as the agent, hence no
+  # authorizeFrom. See ../modules/claude-access.nix for how the key is
+  # reached (explicit path only -- it is not in ~/.ssh).
+  claudeAccess.generateKey = true;
 
   # The Core Series 3 iGPU (8086:fd80) has no i915 PCI id -- only xe claims
   # it. nixos-hardware's default here is i915, which means stage 1 loads a
@@ -155,17 +162,20 @@
     gpu = true;
   };
 
-  # Escape hatch out of the container above: runs the real Claude Code
-  # binary directly on this host, no container/sandbox around it. Named
-  # away from `claude`/`claude-c` on purpose -- those stay pointed at the
-  # container so the sandboxed path remains the default, and this one is
-  # only reached for the rare case that genuinely needs host-level access
-  # (e.g. a real nixos-rebuild, or touching hardware the container can't see).
-  home-manager.users.rileytuttle.home.packages = [
-    (pkgs.writeShellScriptBin "claude-raw" ''
-      exec ${pkgs.claude-code}/bin/claude "$@"
-    '')
-  ];
+  # Claude Code run directly on this host, outside the container above. Still
+  # named away from `claude`/`claude-c` so the sandboxed path stays the
+  # default. The wrappers themselves now live in ../modules/claude-access.nix
+  # -- this used to be a hand-rolled writeShellScriptBin duplicated byte for
+  # byte with hosts/fw12-rack-headless.nix.
+  #
+  # nnp: this is the interactive laptop, where claude-raw is reached precisely
+  # because it needs to see the real filesystem, so the separate-uid variant
+  # would be in the way. No-new-privileges costs nothing here and still means
+  # the agent cannot sudo. claude-raw-user and claude-raw-sudo are installed
+  # alongside for comparison.
+  claudeAccess.rawWrappers = true;
+  claudeAccess.rawMode = "nnp";
+  claudeAccess.sharedGroup = "claude-shared";
 
   services.power-profiles-daemon.enable = false;
   services.thermald.enable = true;

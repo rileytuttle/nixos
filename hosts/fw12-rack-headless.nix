@@ -12,10 +12,19 @@
     ../modules/ssh.nix
     ../modules/tailscale.nix
     ../modules/docker.nix
+    ../modules/claude-access.nix
     inputs.sops-nix.nixosModules.sops
   ];
 
   networking.hostName = "fw12-rack-headless";
+
+  # Both halves here: this host runs its own claude-container (below), so it
+  # holds a key of its own, and it also accepts fw12's. Being the one machine
+  # that is meant to be up continuously, it is also the only target where
+  # "remove the line and rebuild" revokes promptly -- see the revocation note
+  # in ../modules/claude-access.nix.
+  claudeAccess.generateKey = true;
+  claudeAccess.authorizeFrom = [ "fw12" ];
 
   # `clan machines update` runs several separate sudo calls on this host
   # (copy the closure, set the profile, switch-to-configuration, ...), and
@@ -84,15 +93,20 @@
     ];
   };
 
-  # Escape hatch out of the container above: runs the real Claude Code
-  # binary directly on this host, no container/sandbox around it. Named
-  # away from `claude`/`claude-c` on purpose -- those stay pointed at the
-  # container so the sandboxed path remains the default, and this one is
-  # only reached for the rare case that genuinely needs host-level access
-  # (e.g. a real nixos-rebuild, or touching hardware the container can't see).
-  home-manager.users.rileytuttle.home.packages = [
-    (pkgs.writeShellScriptBin "claude-raw" ''
-      exec ${pkgs.claude-code}/bin/claude "$@"
-    '')
-  ];
+  # Claude Code run directly on this host, outside the container above. The
+  # wrappers live in ../modules/claude-access.nix; this used to be a
+  # hand-rolled writeShellScriptBin duplicated byte for byte with
+  # hosts/fw12.nix.
+  #
+  # "user" rather than fw12's "nnp", because this is the always-on server and
+  # the two hosts want opposite defaults. The security.sudo.extraRules block
+  # above hands rileytuttle NOPASSWD:ALL here for clan deploys, and the plain
+  # and nnp variants both run AS rileytuttle -- so on this host "plain" is
+  # unrestricted root, and even "nnp" keeps full read/write over
+  # rileytuttle's home and the deploy key. Only the separate uid actually
+  # narrows anything. All three are still installed; this is just which one
+  # the bare name gets.
+  claudeAccess.rawWrappers = true;
+  claudeAccess.rawMode = "user";
+  claudeAccess.sharedGroup = "claude-shared";
 }
