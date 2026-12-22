@@ -20,6 +20,16 @@
 
   networking.hostName = "elitedesk"; # whatever you want
 
+  # See the longer note in hosts/fw12-rack-headless.nix: clan's default target
+  # is "<machine>.clan", which resolves nowhere, and root@ is refused because
+  # ../modules/ssh.nix sets PermitRootLogin = "no". Short name again -- it is
+  # the only spelling in known_hosts here too.
+  #
+  # Untested against a live host: this box has been off for months (tailscale
+  # last saw it 2026-09-07), so the first deploy that reaches it is also the
+  # first test of this line.
+  clan.core.networking.targetHost = "rileytuttle@elitedesk";
+
   # Claude on fw12 may ssh in, as the unprivileged claude-agent account
   # rather than rileytuttle. Remove this line and rebuild to revoke.
   claudeAccess.authorizeFrom = [ "fw12" ];

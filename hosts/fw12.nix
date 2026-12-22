@@ -34,6 +34,23 @@
 
   networking.hostName = "fw12"; # whatever you want
 
+  # Set for consistency with the other two hosts, and so this laptop can be
+  # deployed *from* somewhere else. It is not used by the normal path: fw12 is
+  # rebuilt locally with `nixos-rebuild switch --flake .#fw12`, which never
+  # reads this option.
+  #
+  # Nothing to do with fw12 having more than one account. This is the single
+  # login clan deploys *as*, not a per-user setting: courtneycooke has no
+  # wheel (see her users.users block below), so she cannot sudo or
+  # switch-to-configuration and could never be a deploy identity. rileytuttle
+  # is named here because it is the account with wheel and an authorized key,
+  # not because it is the primary user.
+  #
+  # Untested: no client currently has fw12's own host key in known_hosts (not
+  # even fw12 itself -- you do not normally ssh to your own box), so the first
+  # remote deploy needs the key accepted once.
+  clan.core.networking.targetHost = "rileytuttle@fw12";
+
   # rileytuttle's GitHub SSH deploy key, generated and deployed through
   # clan's vars system (replaces the old sops.secrets.github_ssh_key --
   # see git history). The public half is not secret, so it's readable

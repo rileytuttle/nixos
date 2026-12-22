@@ -18,6 +18,38 @@
 
   networking.hostName = "fw12-rack-headless";
 
+  # Where `clan machines update` ssh's to. Without this clan falls back to
+  # "<machine>.clan", which is not a name anything resolves -- the deploy dies
+  # at "Could not resolve hostname fw12-rack-headless.clan" before it does
+  # anything.
+  #
+  # rileytuttle@ rather than clan's default root@, because ../modules/ssh.nix
+  # sets PermitRootLogin = "no" on every host here. This is the account the
+  # NOPASSWD rule below exists for.
+  #
+  # The .local (mDNS) name, NOT the tailnet one, and that part is load-bearing
+  # rather than cosmetic. tailscaled intercepts port 22 on the tailnet IP, so
+  # any tailnet spelling of this host -- short name, MagicDNS FQDN, 100.x --
+  # reaches Tailscale SSH instead of sshd. Deploying through Tailscale SSH
+  # decapitates itself: switch-to-configuration restarts tailscaled, that
+  # kills the very SSH session carrying the deploy, and because clan runs the
+  # switch under `systemd-run --pipe --wait`, stdout is the dying channel --
+  # switch-to-configuration then panics on the broken pipe (exit 101) partway
+  # through activation. That happened on 2026-12-20: generation 20 was built,
+  # the profile moved and the bootloader was installed, but /run/wrappers was
+  # never rebuilt, so the setuid sudo stayed linked against the old libpam
+  # while /etc/pam.d/sudo had moved to the new one -- PAM then answered every
+  # sudo with "Module is unknown", which locked clan out of its own next
+  # deploy. Recovered by rebooting into the already-installed generation.
+  #
+  # .local resolves over mDNS (avahi is on via ../modules/common.nix) to this
+  # host's LAN address and is served by real sshd -- verified in its journal
+  # as `sshd-session: Accepted publickey ... from 192.168.1.12`, not a
+  # tailscaled ssh-session. Restarting tailscaled mid-switch is then harmless.
+  # Reaching it this way does depend on services.tailscale.extraSetFlags
+  # below, since the exit node otherwise swallows LAN replies.
+  clan.core.networking.targetHost = "rileytuttle@fw12-rack-headless.local";
+
   # Both halves here: this host runs its own claude-container (below), so it
   # holds a key of its own, and it also accepts fw12's. Being the one machine
   # that is meant to be up continuously, it is also the only target where
