@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   inputs,
   ...
@@ -108,6 +109,41 @@
   # That is a separate problem (see the s0ix-residency unit) and bumping
   # the kernel is not expected to fix it.
   boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # Keep the DDR5 SPD hub out of the resume path. spd5118 fails resume with
+  # -ENXIO on this board on every single s2idle cycle:
+  #
+  #   spd5118 15-0050: Failed to write b = 0: -6
+  #   spd5118 15-0050: PM: dpm_run_callback(): spd5118_resume returns -6
+  #
+  # Nothing actually breaks -- the machine resumes fine, and the only thing
+  # lost by blacklisting is the DIMM temperature sensor. The reason to do it
+  # anyway is that /sys/power/suspend_stats holds exactly ONE last_failed_dev,
+  # so a device that fails on every resume permanently masks any other device
+  # that fails. That matters here specifically because the thing being chased
+  # is a resume hang (see kernelPackages above), and this was sitting in the
+  # one slot that would otherwise name a more interesting culprit.
+  #
+  # Known issue on this exact model rather than anything local: reported on
+  # the Framework forum across 6.15.7-7.2.11 (same spd5118 -6, alongside an
+  # eDP panel that is sometimes not re-powered after s2idle) and in kernel
+  # bugzilla #219721, with hwmon maintainer Guenter Roeck pointing at the
+  # detect path, CONFIG_SENSORS_SPD5118_DETECT, as what instantiates it. The
+  # upstream fix is "hwmon: spd5118: Do not fail resume on temporary I2C
+  # errors", reported as landing in 7.4 -- reported, not verified, which is
+  # what the warning below exists for.
+  #
+  # A blacklist is silent by nature: it suppresses the symptom and then gives
+  # no signal when the fix arrives upstream, so the workaround quietly
+  # outlives its reason. Hence the tripwire. Once the kernel is new enough
+  # that the fix should be present, every rebuild prints a reminder. To act on
+  # it: drop these lines, rebuild, suspend and resume once, then read
+  # /sys/power/suspend_stats/last_failed_dev -- if it is empty or absent, the
+  # fix landed and this can stay gone.
+  boot.blacklistedKernelModules =
+    lib.warnIf (lib.versionAtLeast config.boot.kernelPackages.kernel.version "7.4")
+      "fw12: kernel ${config.boot.kernelPackages.kernel.version} should contain the spd5118 resume fix. Try removing boot.blacklistedKernelModules in hosts/fw12.nix, then check /sys/power/suspend_stats/last_failed_dev after one suspend/resume."
+      [ "spd5118" ];
 
   # Suspend first, then hibernate to disk once the battery is actually at
   # risk. There is no choice to make about *which* suspend: this mainboard
