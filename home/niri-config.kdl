@@ -267,8 +267,11 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 
-// This starts DankMaterialShell (bar, launcher, notifications, etc).
-spawn-at-startup "dms" "run"
+// DankMaterialShell (bar, launcher, notifications, lock screen) is started
+// by its systemd user unit instead -- see home/dank-material-shell.nix. Do
+// not re-add a spawn-at-startup line here: a spawned child gets no restart
+// policy and no OOMScoreAdjust, and when the OOM killer took it while the
+// session was locked the machine needed a hard reset.
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
