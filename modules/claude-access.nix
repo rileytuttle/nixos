@@ -174,9 +174,7 @@ let
     "claude-container"
   ] { enable = false; } config;
 
-  containerNames = lib.concatStringsSep ", " (
-    (container.aliases or [ ]) ++ [ "claude-container" ]
-  );
+  containerNames = lib.concatStringsSep ", " ((container.aliases or [ ]) ++ [ "claude-container" ]);
 
   yesNo = b: if b then "yes" else "no";
 
@@ -192,10 +190,14 @@ let
           Claude Code in a docker container over the directory you start it in.
           Files:   only the current dir (read-write, same path as on the host),
                    plus any --mount / --mount-ro you add. No ~/.ssh, no rest
-                   of your home, ssh agent ${if container.forwardSshAgent then "forwarded" else "NOT forwarded (--ssh-agent to add)"}.
+                   of your home, ssh agent ${
+                     if container.forwardSshAgent then "forwarded" else "NOT forwarded (--ssh-agent to add)"
+                   }.
           Root:    root inside the container only; cannot touch the host.
           Network: yes (normal container networking).
-          HOME:    ${if container.stateDir != null then container.stateDir else "~/.local/share/claude-container/home"}
+          HOME:    ${
+            if container.stateDir != null then container.stateDir else "~/.local/share/claude-container/home"
+          }
                    (its own ~/.claude; login copied from yours on first run)
           nix:     own /nix volume; enters the repo's devShells.claude if any.
           GPU:     ${yesNo container.gpu}   skip-permissions by default: ${yesNo container.skipPermissions}
@@ -219,7 +221,9 @@ let
       claude-raw-user    runs as ${cfg.user}, a separate account (not wheel,
                          not docker). Its own HOME and its own /login.
                          Files: its own home, world-readable files, and dirs
-                                shared via group ${if cfg.sharedGroup != null then cfg.sharedGroup else "(none set)"}.
+                                shared via group ${
+                                  if cfg.sharedGroup != null then cfg.sharedGroup else "(none set)"
+                                }.
                                 Not your home.
                          Root:  ${sudoLine}
 
