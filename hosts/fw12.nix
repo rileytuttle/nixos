@@ -25,6 +25,7 @@
     ../modules/usbmuxd.nix
     ../modules/niri.nix
     ../modules/smart-sleep.nix
+    ../modules/memwatch.nix
     ../modules/claude-access.nix
     ../modules/docker.nix
     ../modules/kicad.nix
