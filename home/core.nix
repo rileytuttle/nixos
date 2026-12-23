@@ -117,6 +117,11 @@ in
       # calc app on demand (pkgs/scripts.nix), where its dependency on numpy
       # is actually declared, instead of needing it on every profile.
       calc = "nix run $HOME/nixos#calc";
+      # NixOS hosts built from modules/common.nix have nh (programs.nh), so
+      # they take the first branch: same switch, plus build progress and a
+      # package diff before activating. The nixos-rebuild branch is kept for
+      # a NixOS host whose config doesn't enable nh.
+      #
       # One alias, either kind of host: `nixos-rebuild` only exists on a
       # NixOS system, so its presence on PATH is what picks the branch --
       # real NixOS gets a system rebuild, a plain-home-manager host (fw12
@@ -130,14 +135,36 @@ in
       # whole string with its own, in that repo. A plain second definition of
       # the same key would
       # conflict instead of overriding.
+      #
+      # rebuild never touches inputs: it applies config edits against the
+      # current lock, so a breakage right after a rebuild is the edit's
+      # fault, not upstream's. It does nag once the lock is 5+ days old --
+      # input bumps belong in `upgrade`, little and often, so each one
+      # carries a small, bisectable slice of upstream changes.
       rebuild = lib.mkDefault ''
-        if command -v nixos-rebuild >/dev/null 2>&1; then
+        if command -v nh >/dev/null 2>&1; then
+          nh os switch --ask $HOME/nixos
+        elif command -v nixos-rebuild >/dev/null 2>&1; then
           sudo nixos-rebuild switch --flake $HOME/nixos#$(hostname)
         else
           home-manager switch --flake $HOME/nixos#$(whoami)@$(hostname)
         fi
+        if [ -f $HOME/nixos/flake.lock ]; then
+          _lock_age=$(( ($(date +%s) - $(stat -c %Y $HOME/nixos/flake.lock)) / 86400 ))
+          [ "$_lock_age" -ge 5 ] && echo "flake.lock last updated $_lock_age days ago -- run 'upgrade' when you have time to deal with breakage"
+          unset _lock_age
+        fi
       '';
       update = "nix flake update --flake $HOME/nixos";
+      # Bump every input, then rebuild (nested aliases expand in bash, so
+      # this follows any per-host rebuild override). The touch is what the
+      # staleness check in rebuild reads: `nix flake update` leaves the file
+      # alone when upstream hasn't moved, and that still counts as having
+      # checked. Commit flake.lock on its own after a good upgrade, so a
+      # regression maps to exactly one revertable commit. Declining at
+      # --ask leaves the new lock in place; `git checkout flake.lock` backs
+      # it out.
+      upgrade = lib.mkDefault "update && touch $HOME/nixos/flake.lock && rebuild";
     };
 
     # runs in every interactive shell (equivalent of .bashrc additions)

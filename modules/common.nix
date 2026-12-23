@@ -20,6 +20,30 @@
     auto-optimise-store = true;
   };
 
+  # nh: wraps nixos-rebuild / home-manager / nix-collect-garbage (it still
+  # calls nix underneath). What it adds: nix-output-monitor build output, a
+  # closure diff (package versions added/removed/changed) before activating,
+  # building as the user and only sudo-ing for activation, and a GC that
+  # keeps a floor of generations. `rebuild` in home/core.nix goes through it.
+  #
+  # flake sets NH_FLAKE, so bare `nh os switch` / `nh os repl` find this repo
+  # and pick nixosConfigurations.<hostname> on their own.
+  #
+  # clean replaces nix.gc (the module asserts you don't enable both): weekly,
+  # drop generations past the newest 5 AND older than 7 days, plus stale GC
+  # roots such as forgotten `result` symlinks, then collect the store.
+  # Keeping a count as well as an age means a host that sits unrebuilt for
+  # a month still has generations to roll back to.
+  programs.nh = {
+    enable = true;
+    flake = "/home/rileytuttle/nixos";
+    clean = {
+      enable = true;
+      dates = "weekly";
+      extraArgs = "--keep 5 --keep-since 7d";
+    };
+  };
+
   # Bootloader (both machines use systemd-boot + EFI)
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;

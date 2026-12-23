@@ -319,8 +319,11 @@ in
         are root-equivalent once granted. Treat all of these as NOPASSWD:ALL
         however narrowly you word them:
 
-          - nixos-rebuild        runs arbitrary Nix-built code as root, and
-                                 can rewrite THESE RULES on the next switch
+          - nixos-rebuild, nh    runs arbitrary Nix-built code as root, and
+                                 can rewrite THESE RULES on the next switch.
+                                 (nh sudo-s for activation itself, so even
+                                 unprivileged `nh os switch` needs a sudo rule
+                                 -- and that rule is root.)
           - systemctl (unpinned) starting a unit runs whatever the unit says
           - docker / podman      a rootful daemon is root by construction;
                                  this is also why claudeAccess.user is kept
