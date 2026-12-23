@@ -6,11 +6,11 @@
 # config now (see the "line selection" and "search prompt" blocks in
 # dotfiles/kakrc), so there is no fork to rebase and no local compile.
 #
-# The editor comes from inputs.nixpkgs-kakoune rather than the system nixpkgs
-# because the kakrc leans on what the editor's rc/ directory ships, and that
-# moves: the generic windowing layer the splits are written against only grew a
-# niri module after the rev this flake's main nixpkgs is locked to. One small
-# input is cheaper than bumping the whole system to chase an editor release.
+# The kakrc leans on what the editor's rc/ directory ships -- the splits are
+# written against the generic windowing layer's niri module, for one. That
+# used to mean a separate nixpkgs-kakoune lock running ahead of the system;
+# the main nixpkgs has carried it since 2026-12, so a kakoune bump now comes
+# with an ordinary `upgrade`.
 #
 # There are no plugins any more: fzf pickers, sudo saving and the OpenSCAD
 # filetype are written directly in dotfiles/kakrc, and per-language smarts come
@@ -19,13 +19,13 @@
 #
 # The package itself lives in pkgs/kakoune.nix so a standalone home-manager
 # config (no NixOS modules) installs the identical build.
-{ pkgs, inputs, ... }:
+{ pkgs, ... }:
 
 {
   environment.systemPackages = [
     # Brings fzf, ripgrep, file, kak-lsp and the language servers on kak's
     # PATH; see pkgs/kakoune.nix.
-    (import ../pkgs/kakoune.nix { inherit pkgs inputs; })
+    (import ../pkgs/kakoune.nix { inherit pkgs; })
   ];
   environment.variables.EDITOR = "kak";
 }

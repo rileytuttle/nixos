@@ -4,49 +4,9 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
 
-    # Kakoune only -- see modules/kakoune.nix. Same branch as nixpkgs above,
-    # locked separately so `nix flake update nixpkgs-kakoune` can chase an
-    # editor release without rebuilding the world. Kakoune ships monthly-ish
-    # and the kakrc depends on what its rc/ directory provides (the niri
-    # windowing module, for one), so it is worth tracking ahead of the system.
-    # Fold this back into nixpkgs whenever the main lock catches up.
-    nixpkgs-kakoune.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-
     # No kakoune plugin inputs: what fzf.kak, kakoune-sudo-write and
     # openscad.kak used to do is written directly in dotfiles/kakrc, and
     # language support comes from kakoune-lsp (see pkgs/kakoune.nix).
-
-    # Bitwarden only -- see home/apps-personal.nix. Locked separately for the
-    # same reason as nixpkgs-kakoune above: the system nixpkgs sits at
-    # 2026-09-08, which carries bitwarden-desktop 2026.8.0, and 2026.8.0 has a
-    # bug that wedges the app on this laptop.
-    #
-    # With two accounts loaded and neither holding an access token, the account
-    # switcher flip-flops the active account forever: its ngOnInit replaces the
-    # logged-out active account with the *other* logged-out account, that switch
-    # sets loading = true, the spinner replaces <router-outlet> and so destroys
-    # the switcher, and the re-created switcher switches back. The loop pins the
-    # renderer's main thread at ~100%, so the app never handles another key
-    # event -- on the login screen it looks like a modifier is stuck down.
-    # Upstream bitwarden/clients#21204 and #21690, fixed by PR #23699 (merged
-    # 2026-10-13). First release carrying it is desktop-v2026.10.2; v2026.10.0
-    # and v2026.10.1 branched before the merge and do NOT have it.
-    #
-    # On fw12 the trigger is resume from suspend. Bitwarden stays running
-    # across a plain suspend (modules/smart-sleep.nix only closes it when
-    # hibernation is actually blocked), and on resume there is no network yet --
-    # DNS goes through Tailscale's MagicDNS, so it needs tailscaled back up
-    # first. The config fetch fails, both accounts end up token-less, and the
-    # loop starts; it never recovers, even once the network is back. Every
-    # `Unable to fetch ServerConfig` burst in ~/.config/Bitwarden/app.log lands
-    # on a resume minute in `journalctl -t smart-sleep`, 8 for 8.
-    #
-    # Clearing global_account_activeAccountId in ~/.config/Bitwarden/data.json
-    # unwedges an already-affected profile, but does nothing to stop the next
-    # resume from doing it again -- hence the version bump rather than a
-    # workaround. Fold this back into nixpkgs once the main lock passes
-    # 2026.10.2.
-    nixpkgs-bitwarden.url = "github:nixos/nixpkgs?ref=nixos-unstable";
 
     home-manager = {
       url = "github:nix-community/home-manager/master";

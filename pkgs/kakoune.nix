@@ -1,22 +1,24 @@
 # Kakoune plus every program the kakrc shells out to, as a plain package so
 # both kinds of host can install it: the NixOS hosts through
 # environment.systemPackages (modules/kakoune.nix), a standalone
-# home-manager config through home.packages. See
-# modules/kakoune.nix for why the editor comes from inputs.nixpkgs-kakoune.
+# home-manager config through home.packages.
 #
 # No plugins: fzf pickers, sudo saving and the OpenSCAD filetype are all
 # written directly in dotfiles/kakrc, and language smarts come from
 # kakoune-lsp below.
-{ pkgs, inputs }:
+#
+# `...` rather than a bare { pkgs }: a standalone home-manager config in
+# another repo may still pass `inputs`, from when the editor came from its
+# own nixpkgs-kakoune lock.
+{ pkgs, ... }:
 
 let
-  kakounePkgs = inputs.nixpkgs-kakoune.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-  kakoune = kakounePkgs.kakoune;
+  inherit (pkgs) kakoune;
 
   # Put on kak's PATH rather than installed per host, because a config that
   # doesn't take home/core.nix has none of them -- the fzf pickers fail
   # there with nothing on screen to say why.
-  runtimeDeps = with kakounePkgs; [
+  runtimeDeps = with pkgs; [
     # Used by the kakrc directly
     fzf # the <c-p> pickers and fzf grep
     ripgrep # grepcmd, and the fzf grep picker
@@ -47,7 +49,7 @@ in
 # hands to tmux, so these are found there too even though tmux panes start
 # from the tmux server's environment.
 pkgs.symlinkJoin {
-  name = "kakoune-${kakounePkgs.kakoune-unwrapped.version}";
+  name = "kakoune-${pkgs.kakoune-unwrapped.version}";
   paths = [ kakoune ];
   nativeBuildInputs = [ pkgs.makeWrapper ];
   postBuild = ''

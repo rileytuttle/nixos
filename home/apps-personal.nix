@@ -4,16 +4,8 @@
 {
   pkgs,
   lib,
-  inputs,
   ...
 }:
-
-let
-  # Bitwarden comes from its own, newer nixpkgs lock rather than the system
-  # one, which still carries the 2026.8.0 account-switch loop. The long why is
-  # on the nixpkgs-bitwarden input in flake.nix.
-  bitwardenPkgs = inputs.nixpkgs-bitwarden.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-in
 
 {
   # The `terminal` command and the choice of emulator behind it. Here rather
@@ -22,7 +14,13 @@ in
   imports = [ ./terminal.nix ];
 
   home.packages = with pkgs; [
-    bitwardenPkgs.bitwarden-desktop
+    # Must stay >= 2026.10.2: 2026.8.0 through 2026.10.1 have an
+    # account-switcher loop (bitwarden/clients#21204, fixed by #23699) that
+    # wedges the app after a suspend/resume with two logged-out accounts --
+    # it pins a core and stops taking keystrokes, which looks like a stuck
+    # modifier on the login screen. This used to be held on its own
+    # nixpkgs-bitwarden lock until the main nixpkgs caught up.
+    bitwarden-desktop
     discord
     firefox
     # GNOME Disks (the binary is `gnome-disks`), so formatting a USB stick is
